@@ -131,7 +131,7 @@ RefactoringCoverageScripts class >> runInlineMethodCoverage [
 
 	<script>
 	self logger nextPutAll: 'Inline Method'.
-	self runCoverageFor: { RBInlineMethodRefactoring } with: { RBInlineMethodParametrizedTest }
+	self runCoverageFor: { RBInlineMethodRefactoring } with: { ReInlineMethodParametrizedTest }
 ]
 
 { #category : 'running' }
