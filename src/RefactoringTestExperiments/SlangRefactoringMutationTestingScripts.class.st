@@ -132,7 +132,7 @@ SlangRefactoringMutationTestingScripts class >> runInlineMethod [
 SlangRefactoringMutationTestingScripts class >> runRenameArgOrTemp [
 	<script>
 	[
-		self configureRenameArgOrTempLoggerFor: 'Slang-RenameArgOrTemp'.
+		self configureCSVLoggerFor: 'Slang-RenameArgOrTemp'.
 		super runRenameArgOrTemp ] ensure: [ logger close ]
 ]
 
