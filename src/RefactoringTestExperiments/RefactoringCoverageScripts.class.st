@@ -139,7 +139,7 @@ RefactoringCoverageScripts class >> runRenameArgOrTempCoverage [
 
 	<script>
 	self logger nextPutAll: 'Rename Argument or Temporary'.
-	self runCoverageFor: { RBRenameArgumentOrTemporaryRefactoring } with: { RBRenameTemporaryParametrizedTest }
+	self runCoverageFor: { RBRenameArgumentOrTemporaryRefactoring } with: { RBRenameTemporaryRefactoringTest }
 ]
 
 { #category : 'running' }
