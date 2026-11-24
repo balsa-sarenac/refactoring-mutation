@@ -47,6 +47,7 @@ RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refa
 		            testClasses: self testClasses;
 					  testSelectionStrategy: testingSelectionStrategy;
 		            operators: operators.
+	self configureAnalysis: analysis.
 
 	"Calculate coverage of refactoring code while running mutation testing."
 	collector := DTCoverageCollector new.
@@ -72,6 +73,10 @@ RefactoringMutationTestingScripts class >> classesToMutate [
 	^ self mutationPackageNames flatCollect: [ :package |
 		  (PackageOrganizer default packageNamed: package) definedClasses
 			  reject: [ :cls | cls isManifest ] ]
+]
+
+{ #category : 'running' }
+RefactoringMutationTestingScripts class >> configureAnalysis: anAnalysis [
 ]
 
 { #category : 'logging' }
