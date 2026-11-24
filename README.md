@@ -46,6 +46,32 @@ AVLRefactoringMutationTestingScripts runAll.
 AVLRefactoringMutationTestingScripts runExtractMethod.
 ```
 
+## Slang: pragma-aware refactorings
+
+`SlangRefactoringMutationTestingScripts` tests whether refactorings keep registered Slang pragmas (`var:type:`, `var:declareC:`, ...) in step with the code.
+
+- **Target:** the Slang test fixture classes that carry Slang pragmas, such as `SlangBasicTranslationTestClass` and `SlangBasicTypeInferenceTestClass`. See `classesToMutate`.
+- **Oracle:** the Slang tests that translate those fixtures to C. See `testClasses`. A stale pragma changes the generated C, so a test fails and the mutant is killed.
+- **Requirements:** an image with VMMaker (Slang and Slang-Tests) and the refactoring engine changes that register pragma roles (`OCPragmaArgumentRoles`, `SlangPragmaRoles register`).
+
+Every test runs against every mutant, because the tests parse the fixtures instead of running them. The time budget is off, so runs can be long; run one refactoring at a time.
+
+Run with the pragma roles registered (evaluate in a Playground):
+
+```smalltalk
+SlangRefactoringMutationTestingScripts runRenameArgOrTemp.
+SlangRefactoringMutationTestingScripts runAll.
+```
+
+Run the same scripts with the pragma roles unregistered, to see what the roles change. The roles are registered again when the run ends:
+
+```smalltalk
+SlangRefactoringMutationTestingScripts runWithoutPragmaRoles: #runRenameArgOrTemp.
+SlangRefactoringMutationTestingScripts runAllWithoutPragmaRoles.
+```
+
+The first form writes `Slang-<refactoring>-Refazzing.csv` next to the image. The second writes `Slang-<refactoring>-WithoutPragmaRoles-Refazzing.csv`.
+
 ## Example: run an analysis programmatically
 
 You can use `ExtractMethodMutationOperator` and `ExtractMethodNoPreconditionMutationOperator` as follows:
