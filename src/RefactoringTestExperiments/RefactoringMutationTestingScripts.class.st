@@ -39,14 +39,12 @@ RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refa
 { #category : 'running' }
 RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refactoringsList using: operators testSelectionStrategy: testingSelectionStrategy [
 
-	| testClasses classesToMutate analysis collector coverage report |
+	| analysis collector coverage report |
 	self reload.
-	testClasses := self testPackageNames flatCollect: [ :package | ((PackageOrganizer default packageNamed: package) definedClasses select: [ :cls | cls isTestCase ])].
-	classesToMutate := self mutationPackageNames flatCollect: [ :package | ((PackageOrganizer default packageNamed: package) definedClasses reject: [ :cls | cls isManifest ])].
 
 	analysis := MTAnalysis new
-		            classesToMutate: classesToMutate;
-		            testClasses: testClasses;
+		            classesToMutate: self classesToMutate;
+		            testClasses: self testClasses;
 					  testSelectionStrategy: testingSelectionStrategy;
 		            operators: operators.
 
