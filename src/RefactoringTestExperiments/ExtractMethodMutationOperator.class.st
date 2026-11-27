@@ -9,23 +9,28 @@ Class {
 { #category : 'instance creation' }
 ExtractMethodMutationOperator >> applyMutation: aMutation [
 
-	| failing |
-	aMutation refactoring prepareForExecution.
-	aMutation refactoring options at: #methodName put: [ :aMethodName :ref |
-		aMethodName
-			selector: #foo , ('' join: (aMutation refactoring parameters collect: [ :e | '_:' ]));
-			yourself ].
-	aMutation shouldCheckApplicability ifTrue: [
+	| executionBlock |
+	executionBlock := [
+		| failing |
+		aMutation refactoring prepareForExecution.
+		aMutation refactoring options at: #methodName put: [ :aMethodName :ref |
+			aMethodName
+				selector: #foo , ('' join: (aMutation refactoring parameters collect: [ :e | '_:' ]));
+				yourself ].
+		aMutation shouldCheckApplicability ifTrue: [
 			failing := aMutation refactoring failedApplicabilityPreconditions.
 			aMutation failedApplicabilityPreconditions: failing.
 			failing ifNotEmpty: [ RBRefactoringError signal ].
 			aMutation shouldCheckBehaviorPreserving ifTrue: [
-					failing := aMutation refactoring
-						           failedBreakingChangePreconditions.
-					aMutation failedBehaviorPreservingPreconditions: failing.
-					failing ifNotEmpty: [ RBRefactoringWarning signal ] ] ].
-	aMutation refactoring privateTransform.
-	aMutation refactoring performChanges
+				failing := aMutation refactoring failedBreakingChangePreconditions.
+				aMutation failedBehaviorPreservingPreconditions: failing.
+				failing ifNotEmpty: [ RBRefactoringWarning signal ] ] ].
+		aMutation refactoring privateTransform.
+		aMutation refactoring performChanges ].
+	(aMutation shouldCheckBehaviorPreserving not or: [
+		 aMutation shouldCheckApplicability not ])
+		ifTrue: [ executionBlock on: RBRefactoringWarning do: [ :w | w resume ] ]
+		ifFalse: executionBlock
 ]
 
 { #category : 'private' }

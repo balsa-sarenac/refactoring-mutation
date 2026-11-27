@@ -7,6 +7,15 @@ Class {
 }
 
 { #category : 'mutant generation' }
+RenameArgumentOrTemporaryMutationOperator >> candidateNodesFrom: aParseTree [
+	| vars |
+	vars := aParseTree allChildren select: #isVariable.
+	^ self deduplicateNodes
+		ifTrue: [ self deduplicateVariableNodes: vars ]
+		ifFalse: [ vars ]
+]
+
+{ #category : 'mutant generation' }
 RenameArgumentOrTemporaryMutationOperator >> createRefactoringWith: aMutant [
 
 	| model aNode name interval |

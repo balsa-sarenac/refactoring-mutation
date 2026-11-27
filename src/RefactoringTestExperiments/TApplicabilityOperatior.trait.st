@@ -25,21 +25,30 @@ TApplicabilityOperatior >> appliesToMutant: aMutant [
 TApplicabilityOperatior >> canRefactor: aMutant [
 	"take only mutants that fail applicability preconditions"
 	[
-		| failing |
-		aMutant refactoring prepareForExecution.
-		aMutant shouldCheckApplicability ifTrue: [
-				failing := aMutant refactoring failedApplicabilityPreconditions.
-				aMutant failedApplicabilityPreconditions: failing.
-				failing ifNotEmpty: [ ^ true ] ] ]
-		on: RBRefactoringError
-		do: [ ^ true ].
+		[
+			[
+				| failing |
+				aMutant refactoring prepareForExecution.
+				aMutant shouldCheckApplicability ifTrue: [
+					failing := aMutant refactoring failedApplicabilityPreconditions.
+					aMutant failedApplicabilityPreconditions: failing.
+					failing ifNotEmpty: [ ^ true ] ] ]
+				on: RBRefactoringError
+				do: [ ^ true ] ]
+			on: RBRefactoringWarning
+			do: [ ^ false ] ]
+		on: Error
+		do: [ ^ false ].
 	[
-		| failing |
-		aMutant shouldCheckBehaviorPreserving ifTrue: [
+		[
+			| failing |
+			aMutant shouldCheckBehaviorPreserving ifTrue: [
 				failing := aMutant refactoring failedBreakingChangePreconditions.
 				aMutant failedBehaviorPreservingPreconditions: failing.
 				failing ifNotEmpty: [ ^ false ] ] ]
-		on: RBRefactoringWarning
+			on: RBRefactoringWarning
+			do: [ ^ false ] ]
+		on: Error
 		do: [ ^ false ].
 	^ false
 ]

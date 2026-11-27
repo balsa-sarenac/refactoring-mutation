@@ -16,6 +16,11 @@ RenameMethodMutationOperator >> affectedNodesFor: aParseTree [
 ]
 
 { #category : 'mutant generation' }
+RenameMethodMutationOperator >> candidateNodesFrom: aParseTree [
+	^ { aParseTree }
+]
+
+{ #category : 'mutant generation' }
 RenameMethodMutationOperator >> createRefactoringWith: aMutation [
 
 	| refactoring model name permutations |

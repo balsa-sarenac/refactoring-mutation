@@ -24,22 +24,31 @@ TBehaviorPreservingOperator >> appliesToMutant: aMutant [
 TBehaviorPreservingOperator >> canRefactor: aMutant [
 	"take only mutants that fail behavior preserving preconditions"
 	[
-		| failing |
-		aMutant refactoring prepareForExecution.
-		aMutant shouldCheckApplicability ifTrue: [
-				failing := aMutant refactoring failedApplicabilityPreconditions.
-				aMutant failedApplicabilityPreconditions: failing.
-				failing ifNotEmpty: [ ^ false ] ] ]
-		on: RBRefactoringError
+		[
+			[
+				| failing |
+				aMutant refactoring prepareForExecution.
+				aMutant shouldCheckApplicability ifTrue: [
+					failing := aMutant refactoring failedApplicabilityPreconditions.
+					aMutant failedApplicabilityPreconditions: failing.
+					failing ifNotEmpty: [ ^ false ] ] ]
+				on: RBRefactoringError
+				do: [ ^ false ] ]
+			on: RBRefactoringWarning
+			do: [ ^ true ] ]
+		on: Error
 		do: [ ^ false ].
 	[
-		| failing |
-		aMutant shouldCheckBehaviorPreserving ifTrue: [
+		[
+			| failing |
+			aMutant shouldCheckBehaviorPreserving ifTrue: [
 				failing := aMutant refactoring failedBreakingChangePreconditions.
 				aMutant failedBehaviorPreservingPreconditions: failing.
 				failing ifNotEmpty: [ ^ true ] ] ]
-		on: RBRefactoringWarning
-		do: [ ^ true ].
+			on: RBRefactoringWarning
+			do: [ ^ true ] ]
+		on: Error
+		do: [ ^ false ].
 	^ false
 ]
 

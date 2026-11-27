@@ -7,6 +7,15 @@ Class {
 }
 
 { #category : 'mutant generation' }
+RenameClassMutationOperator >> candidateNodesFrom: aParseTree [
+	| vars |
+	vars := aParseTree allChildren select: #isVariable.
+	^ self deduplicateNodes
+		ifTrue: [ self deduplicateVariableNodes: vars ]
+		ifFalse: [ vars ]
+]
+
+{ #category : 'mutant generation' }
 RenameClassMutationOperator >> createRefactoringWith: aMutation [
 
 	| model name |

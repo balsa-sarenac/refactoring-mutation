@@ -19,7 +19,9 @@ Class {
 	#classInstVars : [
 		'logger',
 		'showResults',
-		'runUnion'
+		'runUnion',
+		'invalidInputSamplingPercentage',
+		'samplingSeed'
 	],
 	#category : 'RefactoringTestExperiments-Scripts',
 	#package : 'RefactoringTestExperiments',
@@ -92,6 +94,24 @@ RefactoringMutationTestingScripts class >> configureCSVLoggerFor: aTestName [
 		lf.
 ]
 
+{ #category : 'running' }
+RefactoringMutationTestingScripts class >> invalidInputCandidateSampler [
+	^ self invalidInputSamplingPercentage
+		ifNil: [ RefazzAllCandidatesSampler new ]
+		ifNotNil: [ :pct |
+			RefazzStratifiedCandidateSampler percentage: pct seed: self samplingSeed ]
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> invalidInputSamplingPercentage [
+	^ invalidInputSamplingPercentage
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> invalidInputSamplingPercentage: aNumberOrNil [
+	invalidInputSamplingPercentage := aNumberOrNil
+]
+
 { #category : 'accessing' }
 RefactoringMutationTestingScripts class >> logger: aWriteStream [ 
 	logger := aWriteStream
@@ -109,6 +129,15 @@ RefactoringMutationTestingScripts class >> operator: operator inputs: inputStrat
 	^ { operator new
 		  classEnvironment: classEnvironment;
 		  strategies: inputStrategies }
+]
+
+{ #category : 'running' }
+RefactoringMutationTestingScripts class >> operator: operator invalidInputs: inputStrategies on: classEnvironment [
+	| ops sampler |
+	ops := self operator: operator inputs: inputStrategies on: classEnvironment.
+	sampler := self invalidInputCandidateSampler.
+	ops do: [ :each | each candidateSampler: sampler ].
+	^ ops
 ]
 
 { #category : 'cleaning' }
@@ -166,21 +195,21 @@ RefactoringMutationTestingScripts class >> runAddArgument [
 		          { RBAddParameterRefactoring }
 		          using: allValidOperator.
 	
-	validOperatorInvalidInputs := self operator: AddArgumentMutationOperator inputs: invalidName on: classEnvironment.
+	validOperatorInvalidInputs := self operator: AddArgumentMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Add Argument Refactoring Fuzzed name,'.
 		report := self
 		          calculateRefactoringCoverageFor:
 		          { RBAddParameterRefactoring }
 		          using: validOperatorInvalidInputs.
 		
-	validOperatorInvalidInputs := self operator: AddArgumentMutationOperator inputs: invalidPermutations on: classEnvironment.
+	validOperatorInvalidInputs := self operator: AddArgumentMutationOperator invalidInputs: invalidPermutations on: classEnvironment.
 	logger nextPutAll: 'Add Argument Refactoring Fuzzed permutations,'.
 		report := self
 		          calculateRefactoringCoverageFor:
 		          { RBAddParameterRefactoring }
 		          using: validOperatorInvalidInputs.
 
-	allInvalidOperator := self operator: AddArgumentInvalidBehPresMutationOperator inputs: invalidName on: classEnvironment.
+	allInvalidOperator := self operator: AddArgumentInvalidBehPresMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Add Argument Fuzzed with Ignored name Behavior Preserving Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -188,14 +217,14 @@ RefactoringMutationTestingScripts class >> runAddArgument [
 		          using: allInvalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	allInvalidOperator := self operator: AddArgumentInvalidPreconditionMutationOperator inputs: invalidName on: classEnvironment.
+	allInvalidOperator := self operator: AddArgumentInvalidPreconditionMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Add Argument Fuzzed with Ignored Failed name Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
 		          { RBAddParameterRefactoring }
 		          using: allInvalidOperator.
 
-	allInvalidOperator := self operator: AddArgumentInvalidBehPresMutationOperator inputs: invalidPermutations on: classEnvironment.
+	allInvalidOperator := self operator: AddArgumentInvalidBehPresMutationOperator invalidInputs: invalidPermutations on: classEnvironment.
 	logger nextPutAll: 'Add Argument Fuzzed with Ignored permutations Behavior Preserving Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -203,7 +232,7 @@ RefactoringMutationTestingScripts class >> runAddArgument [
 		          using: allInvalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	allInvalidOperator := self operator: AddArgumentInvalidPreconditionMutationOperator inputs: invalidPermutations on: classEnvironment.
+	allInvalidOperator := self operator: AddArgumentInvalidPreconditionMutationOperator invalidInputs: invalidPermutations on: classEnvironment.
 	logger nextPutAll: 'Add Argument Fuzzed with Ignored Failed permutations Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -239,14 +268,14 @@ RefactoringMutationTestingScripts class >> runCompositeExtractMethod [
 		          { ReCompositeExtractMethodRefactoring }
 		          using: validOperator.
 	
-	validOperatorInvalidInput := self operator: CompositeExtractMethodMutationOperator inputs: invalidInput on: classEnvironment.
+	validOperatorInvalidInput := self operator: CompositeExtractMethodMutationOperator invalidInputs: invalidInput on: classEnvironment.
 	logger nextPutAll: 'Composite Extract Method Fuzzed Refactoring,'.
 	report := self
 		          calculateRefactoringCoverageFor:
 		          { ReCompositeExtractMethodRefactoring }
 		          using: validOperatorInvalidInput.
 
-	invalidOperator := self operator: CompositeExtractMethodInvalidBehPresMutationOperator inputs: invalidInput on: classEnvironment.
+	invalidOperator := self operator: CompositeExtractMethodInvalidBehPresMutationOperator invalidInputs: invalidInput on: classEnvironment.
 	logger nextPutAll: 'Composite Extract Method Fuzzed with Ignored Behavior Preserving Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -254,7 +283,7 @@ RefactoringMutationTestingScripts class >> runCompositeExtractMethod [
 		          using: invalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	invalidOperator := self operator: CompositeExtractMethodPreconditionsMutationOperator inputs: invalidInput on: classEnvironment.
+	invalidOperator := self operator: CompositeExtractMethodPreconditionsMutationOperator invalidInputs: invalidInput on: classEnvironment.
 	logger nextPutAll: 'Composite Extract Method Fuzzed with Ignored Failed Preconditions,'.
 	report := self
 		          calculateRefactoringCoverageFor:
@@ -307,14 +336,14 @@ RefactoringMutationTestingScripts class >> runExtractMethod [
 		          { RBExtractMethodRefactoring }
 		          using: validOperator.
 	
-	validOperatorInvalidInput := self operator: ExtractMethodMutationOperator inputs: invalidInput on: classEnvironment.
+	validOperatorInvalidInput := self operator: ExtractMethodMutationOperator invalidInputs: invalidInput on: classEnvironment.
 	logger nextPutAll: 'Extract Method Fuzzed Refactoring,'.
 	report := self
 		          calculateRefactoringCoverageFor:
 		          { RBExtractMethodRefactoring }
 		          using: validOperatorInvalidInput.
 
-	invalidOperator := self operator: ExtractMethodInvalidBehPresMutationOperator inputs: invalidInput on: classEnvironment.
+	invalidOperator := self operator: ExtractMethodInvalidBehPresMutationOperator invalidInputs: invalidInput on: classEnvironment.
 	logger nextPutAll: 'Extract Method Fuzzed with Ignored Behavior Preserving Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -322,7 +351,7 @@ RefactoringMutationTestingScripts class >> runExtractMethod [
 		          using: invalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	invalidOperator := self operator: ExtractMethodNoPreconditionMutationOperator inputs: invalidInput on: classEnvironment.
+	invalidOperator := self operator: ExtractMethodNoPreconditionMutationOperator invalidInputs: invalidInput on: classEnvironment.
 	logger nextPutAll: 'Extract Method Fuzzed with Ignored Failed Precondition,'.
 	report := self
 		          calculateRefactoringCoverageFor:
@@ -368,14 +397,14 @@ RefactoringMutationTestingScripts class >> runInlineMethod [
 		          { RBInlineMethodRefactoring }
 		          using: validOperator.
 	
-	validOperatorInvalidInput := self operator: InlineMethodMutationOperator inputs: invalidInputs on: nil.
+	validOperatorInvalidInput := self operator: InlineMethodMutationOperator invalidInputs: invalidInputs on: nil.
 	logger nextPutAll: 'Inline Method Fuzzed Refactoring,'.
 	report := self
 		          calculateRefactoringCoverageFor:
 		          { RBInlineMethodRefactoring }
 		          using: validOperatorInvalidInput.
 
-	invalidOperator := self operator: InlineMethodBehPresMutationOperator inputs: invalidInputs on: nil.
+	invalidOperator := self operator: InlineMethodBehPresMutationOperator invalidInputs: invalidInputs on: nil.
 	logger nextPutAll: 'Inline Method Fuzzed with Ignored Behavior Preserving Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -383,7 +412,7 @@ RefactoringMutationTestingScripts class >> runInlineMethod [
 		          using: invalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	invalidOperator := self operator: InlineMethodInvalidInputMutationOperator inputs: invalidInputs on: nil.
+	invalidOperator := self operator: InlineMethodInvalidInputMutationOperator invalidInputs: invalidInputs on: nil.
 	logger nextPutAll: 'Inline Method Fuzzed with Ignored Failed Preconditions,'.
 	report := self
 		          calculateRefactoringCoverageFor:
@@ -428,14 +457,14 @@ RefactoringMutationTestingScripts class >> runRenameArgOrTemp [
 		          { RBRenameArgumentOrTemporaryRefactoring }
 		          using: validOperator.
 
-	validOperatorInvalidInputs := self operator: RenameArgumentOrTemporaryMutationOperator inputs: invalidInterval on: classEnvironment.
+	validOperatorInvalidInputs := self operator: RenameArgumentOrTemporaryMutationOperator invalidInputs: invalidInterval on: classEnvironment.
 	logger nextPutAll: 'Rename Variable Fuzzed Interval Refactoring,'.
 	report := self
 		          calculateRefactoringCoverageFor:
 		          { RBRenameArgumentOrTemporaryRefactoring }
 		          using: validOperatorInvalidInputs.
 	
-	validOperatorInvalidInputs := self operator: RenameArgumentOrTemporaryMutationOperator inputs: invalidName on: classEnvironment.
+	validOperatorInvalidInputs := self operator: RenameArgumentOrTemporaryMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Rename Variable Fuzzed Name Refactoring,'.
 	report := self
 		          calculateRefactoringCoverageFor:
@@ -443,7 +472,7 @@ RefactoringMutationTestingScripts class >> runRenameArgOrTemp [
 		          using: validOperatorInvalidInputs.
 		
 
-	invalidOperator := self operator: RenameArgOrTempBehPresMutationOperator inputs: invalidName on: classEnvironment.
+	invalidOperator := self operator: RenameArgOrTempBehPresMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Rename Variable Fuzzed Name with Ignored Behavior Preserving Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -451,7 +480,7 @@ RefactoringMutationTestingScripts class >> runRenameArgOrTemp [
 		          using: invalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	invalidOperator := self operator: RenameArgOrTempInvalidInputMutationOperator inputs: invalidName on: classEnvironment.
+	invalidOperator := self operator: RenameArgOrTempInvalidInputMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Rename Variable Fuzzed Name with Ignoring Failed Preconditions,'.
 	report := self
 		          calculateRefactoringCoverageFor:
@@ -487,14 +516,14 @@ RefactoringMutationTestingScripts class >> runRenameClass [
 		          { ReRenameClassRefactoring }
 		          using: validOperator.
 
-	validOperatorInvalidInputs := self operator: RenameClassMutationOperator inputs: invalidInputs on: classEnvironment.
+	validOperatorInvalidInputs := self operator: RenameClassMutationOperator invalidInputs: invalidInputs on: classEnvironment.
 	logger nextPutAll: 'Rename Class Refactoring Fuzzed,'.
 	report := self
 		          calculateRefactoringCoverageFor:
 		          { ReRenameClassRefactoring }
 		          using: validOperatorInvalidInputs.
 
-	invalidOperator := self operator: RenameClassInvalidBehPresMutationOperator inputs: invalidInputs on: classEnvironment.
+	invalidOperator := self operator: RenameClassInvalidBehPresMutationOperator invalidInputs: invalidInputs on: classEnvironment.
 	logger nextPutAll: 'Rename Class Fuzzed with Ignored Behavior Preserving Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -502,7 +531,7 @@ RefactoringMutationTestingScripts class >> runRenameClass [
 		          using: invalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	invalidOperator := self operator: RenameClassWithoutPreconditionsMutationOperator inputs: invalidInputs on: classEnvironment.
+	invalidOperator := self operator: RenameClassWithoutPreconditionsMutationOperator invalidInputs: invalidInputs on: classEnvironment.
 	logger nextPutAll: 'Rename Class Fuzzed with Ignored Failed Preconditions,'.
 	report := self
 		          calculateRefactoringCoverageFor:
@@ -548,21 +577,21 @@ RefactoringMutationTestingScripts class >> runRenameMethod [
 		          { ReRenameMethodRefactoring }
 		          using: allValidOperator.
 
-	validOperatorInvalidInputs := self operator: RenameMethodMutationOperator inputs: invalidName on: classEnvironment.
+	validOperatorInvalidInputs := self operator: RenameMethodMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Rename Method Refactoring Fuzzed name,'.
 	report := self
 		          calculateRefactoringCoverageFor:
 		          { ReRenameMethodRefactoring }
 		          using: validOperatorInvalidInputs.
 
-	allValidOperator := self operator: RenameMethodMutationOperator inputs: invalidPermutations on: classEnvironment.
+	allValidOperator := self operator: RenameMethodMutationOperator invalidInputs: invalidPermutations on: classEnvironment.
 	logger nextPutAll: 'Rename Method Refactoring Fuzzed permutations,'.
 	report := self
 		          calculateRefactoringCoverageFor:
 		          { ReRenameMethodRefactoring }
 		          using: allValidOperator.
 
-	allInvalidOperator := self operator: RenameMethodInvalidBehPresMutationOperator inputs: invalidName on: classEnvironment.
+	allInvalidOperator := self operator: RenameMethodInvalidBehPresMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Rename Method Fuzzed with Ignored Behavior Preserving name Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -570,7 +599,7 @@ RefactoringMutationTestingScripts class >> runRenameMethod [
 		          using: allInvalidOperator
 					testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new.
 
-	allInvalidOperator := self operator: RenameMethodInvalidPreconditionsMutationOperator inputs: invalidName on: classEnvironment.
+	allInvalidOperator := self operator: RenameMethodInvalidPreconditionsMutationOperator invalidInputs: invalidName on: classEnvironment.
 	logger nextPutAll: 'Rename Method Fuzzed with Ignored Failed name Preconditions,'.
 		report := self
 		          calculateRefactoringCoverageFor:
@@ -584,6 +613,16 @@ RefactoringMutationTestingScripts class >> runRenameMethod [
 		          calculateRefactoringCoverageFor:
 		          { ReRenameMethodRefactoring }
 		          using: operators.
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> samplingSeed [
+	^ samplingSeed ifNil: [ 42 ]
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> samplingSeed: anInteger [
+	samplingSeed := anInteger
 ]
 
 { #category : 'asserting' }

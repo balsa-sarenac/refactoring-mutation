@@ -3,7 +3,10 @@ Class {
 	#superclass : 'MTPredicateBasedMutantOperator',
 	#instVars : [
 		'classEnvironment',
-		'strategies'
+		'strategies',
+		'oracle',
+		'candidateSampler',
+		'deduplicateNodes'
 	],
 	#classInstVars : [
 		'blackListClasses',
@@ -69,19 +72,24 @@ RefactoringMutationOperator >> appliesToNode: aMutant [
 { #category : 'instance creation' }
 RefactoringMutationOperator >> applyMutation: aMutation [
 
-	| failing |
-	aMutation refactoring prepareForExecution.
-	aMutation shouldCheckApplicability ifTrue: [
+	| executionBlock |
+	executionBlock := [
+		| failing |
+		aMutation refactoring prepareForExecution.
+		aMutation shouldCheckApplicability ifTrue: [
 			failing := aMutation refactoring failedApplicabilityPreconditions.
 			aMutation failedApplicabilityPreconditions: failing.
 			failing ifNotEmpty: [ RBRefactoringError signal ].
 			aMutation shouldCheckBehaviorPreserving ifTrue: [
-					failing := aMutation refactoring
-						           failedBreakingChangePreconditions.
-					aMutation failedBehaviorPreservingPreconditions: failing.
-					failing ifNotEmpty: [ RBRefactoringWarning signal ] ] ].
-	aMutation refactoring privateTransform.
-	aMutation refactoring performChanges
+				failing := aMutation refactoring failedBreakingChangePreconditions.
+				aMutation failedBehaviorPreservingPreconditions: failing.
+				failing ifNotEmpty: [ RBRefactoringWarning signal ] ] ].
+		aMutation refactoring privateTransform.
+		aMutation refactoring performChanges ].
+	(aMutation shouldCheckBehaviorPreserving not or: [
+		 aMutation shouldCheckApplicability not ])
+		ifTrue: [ executionBlock on: RBRefactoringWarning do: [ :w | w resume ] ]
+		ifFalse: executionBlock
 ]
 
 { #category : 'testing' }
@@ -106,6 +114,21 @@ RefactoringMutationOperator >> canRefactor: aMutation [
 		on: RBRefactoringWarning
 		do: [ ^ false ].
 	^ true
+]
+
+{ #category : 'mutant generation' }
+RefactoringMutationOperator >> candidateNodesFrom: aParseTree [
+	^ aParseTree allChildren copyWithFirst: aParseTree
+]
+
+{ #category : 'accessing' }
+RefactoringMutationOperator >> candidateSampler [
+	^ candidateSampler ifNil: [ candidateSampler := RefazzAllCandidatesSampler new ]
+]
+
+{ #category : 'accessing' }
+RefactoringMutationOperator >> candidateSampler: aSampler [
+	candidateSampler := aSampler
 ]
 
 { #category : 'mutant generation' }
@@ -146,6 +169,30 @@ RefactoringMutationOperator >> createRefactoringWith: aMutation [
 	^ self subclassResponsibility 
 ]
 
+{ #category : 'accessing' }
+RefactoringMutationOperator >> deduplicateNodes [
+	^ deduplicateNodes ifNil: [ deduplicateNodes := true ]
+]
+
+{ #category : 'accessing' }
+RefactoringMutationOperator >> deduplicateNodes: aBoolean [
+	deduplicateNodes := aBoolean
+]
+
+{ #category : 'mutant generation' }
+RefactoringMutationOperator >> deduplicateVariableNodes: aNodeCollection [
+	| seen result |
+	seen := Set new.
+	result := OrderedCollection new.
+	aNodeCollection do: [ :aNode |
+		| key |
+		key := aNode variable ifNil: [ aNode name ].
+		(seen includes: key) ifFalse: [
+			seen add: key.
+			result add: aNode ] ].
+	^ result
+]
+
 { #category : 'private' }
 RefactoringMutationOperator >> getInputsForNode: affectedNode [
 	"Given a node I return a list of dictionaries where each dictionary contains required inputs for the refactoring."
@@ -166,32 +213,59 @@ RefactoringMutationOperator >> getInputsForNode: affectedNode [
 	^ inputs
 ]
 
+{ #category : 'initialization' }
+RefactoringMutationOperator >> initialize [
+	super initialize.
+	deduplicateNodes := true.
+	candidateSampler := RefazzAllCandidatesSampler new
+]
+
 { #category : 'mutant generation' }
 RefactoringMutationOperator >> mutationsFor: aCompiledMethod with: aParseTree [
 
-	| mutants |
+	| nodes candidates mutants |
 	((aCompiledMethod hasPragmaNamed: #ignoreForMutations) or: [
 		 aCompiledMethod hasPragmaNamed: #ignoreForCoverage ]) ifTrue: [
 		^ #(  ) ].
-	
-	mutants := (aParseTree allChildren collectWithIndex: [ :aNode :index |
-		"We create a mutation for each combination of inputs"
+
+	nodes := self candidateNodesFrom: aParseTree.
+	candidates := (nodes collectWithIndex: [ :aNode :index |
 		strategies collect: [ :strategy |
-		  RefactoringMutation
-			  for: aCompiledMethod
-			  using: self
-			  nodeNumber: index
-			  ofClass: aCompiledMethod methodClass
-			  withData: aNode
-			  strategy: strategy ]])
-		flattened.
+			(RefactoringMutation
+				for: aCompiledMethod
+				using: self
+				nodeNumber: index
+				ofClass: aCompiledMethod methodClass
+				withData: aNode
+				strategy: strategy)
+				oracle: oracle;
+				yourself ] ]) flattened.
+	candidates := self candidateSampler sampleCandidates: candidates.
+	mutants := candidates select: [ :mutant |
+		(self appliesToNode: mutant) and: [ mutant refactoring isNotNil ] ].
 	mutants := mutants select: [ :mutant |
-		(self appliesToNode: mutant) and: [ mutant refactoring isNotNil ]
-	].
-	mutants := mutants select: [ :mutant |
-		self canRefactor: mutant
-	].
+		self canRefactor: mutant ].
 	^ mutants
+]
+
+{ #category : 'accessing' }
+RefactoringMutationOperator >> oracle [
+	^ oracle
+]
+
+{ #category : 'accessing' }
+RefactoringMutationOperator >> oracle: anOracle [
+	oracle := anOracle
+]
+
+{ #category : 'accessing' }
+RefactoringMutationOperator >> samplePercentage: aNumber [
+	candidateSampler := RefazzStratifiedCandidateSampler percentage: aNumber
+]
+
+{ #category : 'accessing' }
+RefactoringMutationOperator >> samplePercentage: aNumber seed: anInteger [
+	candidateSampler := RefazzStratifiedCandidateSampler percentage: aNumber seed: anInteger
 ]
 
 { #category : 'accessing' }

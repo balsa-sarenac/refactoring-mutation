@@ -20,6 +20,11 @@ AddArgumentMutationOperator >> affectedNodesFor: aParseTree [
 ]
 
 { #category : 'mutant generation' }
+AddArgumentMutationOperator >> candidateNodesFrom: aParseTree [
+	^ { aParseTree }
+]
+
+{ #category : 'mutant generation' }
 AddArgumentMutationOperator >> createRefactoringWith: aMutation [
 
 	| selector permutations |

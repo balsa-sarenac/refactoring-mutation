@@ -14,7 +14,10 @@ Class {
 		'shouldCheckBehaviorPreserving',
 		'failedApplicabilityPreconditions',
 		'failedBehaviorPreservingPreconditions',
-		'strategy'
+		'strategy',
+		'oracle',
+		'undoCountBefore',
+		'selectorsBefore'
 	],
 	#category : 'RefactoringTestExperiments-Core',
 	#package : 'RefactoringTestExperiments',
@@ -117,8 +120,20 @@ RefactoringMutation >> inputs: aDictionary [
 
 { #category : 'installing' }
 RefactoringMutation >> install [
-
+	oracle ifNotNil: [ oracle snapshotBefore: self ].
+	undoCountBefore := RBRefactoryChangeManager instance undoPointers size.
+	selectorsBefore := originalClass ifNotNil: [ originalClass selectors asSet ].
 	operator applyMutation: self
+]
+
+{ #category : 'accessing' }
+RefactoringMutation >> oracle [
+	^ oracle
+]
+
+{ #category : 'accessing' }
+RefactoringMutation >> oracle: anOracle [
+	oracle := anOracle
 ]
 
 { #category : 'accessing' }
@@ -131,6 +146,12 @@ RefactoringMutation >> refactoring [
 RefactoringMutation >> refactoring: aRefactoring [
 
 	refactoring := aRefactoring 
+]
+
+{ #category : 'private' }
+RefactoringMutation >> runTestsStoppingOnError: aBoolean [
+	oracle ifNotNil: [ ^ oracle evaluate: self ].
+	^ super runTestsStoppingOnError: aBoolean
 ]
 
 { #category : 'accessing' }
@@ -157,7 +178,12 @@ RefactoringMutation >> strategy: aStrategy [
 
 { #category : 'installing' }
 RefactoringMutation >> uninstall [
-
-	"super uninstall."
-	RBRefactoryChangeManager instance undoLastRefactoring.
+	| manager targetSize |
+	manager := RBRefactoryChangeManager instance.
+	targetSize := undoCountBefore ifNil: [ 0 ].
+	[ manager undoPointers size > targetSize ] whileTrue: [
+		manager undoLastRefactoring ].
+	(originalClass notNil and: [ selectorsBefore notNil ]) ifTrue: [
+		(originalClass selectors reject: [ :sel | selectorsBefore includes: sel ]) do: [ :leaked |
+			originalClass removeSelector: leaked ] ]
 ]
