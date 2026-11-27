@@ -48,10 +48,9 @@ SlangRefactoringMutationTestingScripts class >> classesToMutate [
 
 { #category : 'running' }
 SlangRefactoringMutationTestingScripts class >> configureAnalysis: anAnalysis [
-
 	anAnalysis
 		budget: MTFreeBudget new;
-		testFilter: MTRedTestFilter new
+		testFilter: MTFreeTestFilter new
 ]
 
 { #category : 'scripts' }
@@ -61,9 +60,21 @@ SlangRefactoringMutationTestingScripts class >> configureCSVLoggerFor: aTestName
 ]
 
 { #category : 'accessing' }
+SlangRefactoringMutationTestingScripts class >> csvPrefix [
+	^ 'Slang'
+]
+
+{ #category : 'accessing' }
 SlangRefactoringMutationTestingScripts class >> mutationPackageNames [
 
 	^ { 'Slang-Tests' }
+]
+
+{ #category : 'running' }
+SlangRefactoringMutationTestingScripts class >> operator: operator inputs: inputStrategies on: classEnvironment [
+	^ (super operator: operator inputs: inputStrategies on: classEnvironment)
+		do: [ :each | each oracle: SlangTranslationOracle new ];
+		yourself
 ]
 
 { #category : 'scripts' }
@@ -82,7 +93,7 @@ SlangRefactoringMutationTestingScripts class >> repositoryNames [
 SlangRefactoringMutationTestingScripts class >> runAddArgument [
 	<script>
 	[
-		self configureAddArgLoggerFor: 'Slang-AddArg'.
+		self configureAddArgLoggerFor: self csvPrefix , '-AddArg'.
 		super runAddArgument ] ensure: [ logger close ]
 ]
 
@@ -108,7 +119,7 @@ SlangRefactoringMutationTestingScripts class >> runAllWithoutPragmaRoles [
 SlangRefactoringMutationTestingScripts class >> runCompositeExtractMethod [
 	<script>
 	[
-		self configureCompositeExtractMethodLoggerFor: 'Slang-CompositeExtractMethod'.
+		self configureCompositeExtractMethodLoggerFor: self csvPrefix , '-CompositeExtractMethod'.
 		super runCompositeExtractMethod ] ensure: [ logger close ]
 ]
 
@@ -116,7 +127,7 @@ SlangRefactoringMutationTestingScripts class >> runCompositeExtractMethod [
 SlangRefactoringMutationTestingScripts class >> runExtractMethod [
 	<script>
 	[
-		self configureExtractMethodLoggerFor: 'Slang-ExtractMethod'.
+		self configureExtractMethodLoggerFor: self csvPrefix , '-ExtractMethod'.
 		super runExtractMethod ] ensure: [ logger close ]
 ]
 
@@ -124,7 +135,7 @@ SlangRefactoringMutationTestingScripts class >> runExtractMethod [
 SlangRefactoringMutationTestingScripts class >> runInlineMethod [
 	<script>
 	[
-		self configureInlineMethodLoggerFor: 'Slang-InlineMethod'.
+		self configureInlineMethodLoggerFor: self csvPrefix , '-InlineMethod'.
 		super runInlineMethod ] ensure: [ logger close ]
 ]
 
@@ -132,7 +143,7 @@ SlangRefactoringMutationTestingScripts class >> runInlineMethod [
 SlangRefactoringMutationTestingScripts class >> runRenameArgOrTemp [
 	<script>
 	[
-		self configureCSVLoggerFor: 'Slang-RenameArgOrTemp'.
+		self configureCSVLoggerFor: self csvPrefix , '-RenameArgOrTemp'.
 		super runRenameArgOrTemp ] ensure: [ logger close ]
 ]
 
@@ -140,7 +151,7 @@ SlangRefactoringMutationTestingScripts class >> runRenameArgOrTemp [
 SlangRefactoringMutationTestingScripts class >> runRenameClass [
 	<script>
 	[
-		self configureRenameClassLoggerFor: 'Slang-RenameClass'.
+		self configureRenameClassLoggerFor: self csvPrefix , '-RenameClass'.
 		super runRenameClass ] ensure: [ logger close ]
 ]
 
@@ -148,7 +159,7 @@ SlangRefactoringMutationTestingScripts class >> runRenameClass [
 SlangRefactoringMutationTestingScripts class >> runRenameMethod [
 	<script>
 	[
-		self configureRenameMethodLoggerFor: 'Slang-RenameMethod'.
+		self configureRenameMethodLoggerFor: self csvPrefix , '-RenameMethod'.
 		super runRenameMethod ] ensure: [ logger close ]
 ]
 
@@ -160,16 +171,7 @@ SlangRefactoringMutationTestingScripts class >> runWithoutPragmaRoles: aScriptSe
 
 { #category : 'accessing' }
 SlangRefactoringMutationTestingScripts class >> testClasses [
-
-	^ {
-		  SlangBasicTranslationTest.
-		  SlangMethodPrototypeTranslationTest.
-		  SlangBasicTypeInferenceTest.
-		  SLNormalizeVariablesTest.
-		  SLTestDeclarations.
-		  SlangTypeForDereferenceTest.
-		  SlangTypeForArithmeticTest.
-		  SlangInliningTest }
+	^ { SlangOraclePlaceholderTest }
 ]
 
 { #category : 'accessing' }
