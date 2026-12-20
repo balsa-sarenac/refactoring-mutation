@@ -1,0 +1,84 @@
+# LLM trials on Refazz data
+
+These two pilot trials reuse Refazz attempts as tasks whose outcome is already known. The pilot project is
+graph algorithms (`pharo-ai/graph-algorithms` v1.2.7). It has the highest node coverage of the five Refazz
+projects (85%), which makes a passing test run the most trustworthy label. Its EM4 runs hold 533 forced
+attempts past a warning: 187 broke the tests, 344 passed and 2 did not complete. Microdown and Artefact
+have more warned attempts but 63 to 64% node coverage, so they are the natural second step.
+
+| Trial | Question | Input | Ground truth |
+| --- | --- | --- | --- |
+| 1, warning judge | Can an LLM tell which behaviour-preserving warnings are real? | EM4 attempts | Project tests after forced execution |
+| 2, text-edit baseline | Does a coding agent editing files break behaviour more often than the engine? | EM1 and EM2 attempts | Engine outcome from Refazz, agent outcome from the same tests |
+
+## 1. Export the attempts from Pharo
+
+In the image you use for Refazz, load this repository, then run:
+
+```smalltalk
+RefazzLLMTaskExporter exportGraphAlgorithms.
+```
+
+It reruns the Refazz scripts for graph algorithms (about 50 minutes) and writes
+`refazz-llm-graph-algorithms.jsonl` next to the image, one line per attempt. Modes EM1, EM2 and EM4 are
+exported by default; see the class comment to export EM3 or a single refactoring.
+
+The exporter reads MuTalk results defensively. If a field comes out `null` for every line (for example
+`failed_behavior_preserving` or `changes`), the accessor it relies on differs in your MuTalk version; tell
+me which one and I'll adjust it.
+
+## 2. Trial 1, warning judge
+
+```bash
+python3 trial1_warning_judge.py tasks --export refazz-llm-graph-algorithms.jsonl --out t1/tasks.jsonl
+python3 trial1_warning_judge.py run   --tasks t1/tasks.jsonl --backend claude --model claude-opus-5-5 --out t1/claude.jsonl
+python3 trial1_warning_judge.py run   --tasks t1/tasks.jsonl --backend gemini --model <gemini model> --out t1/gemini.jsonl
+python3 trial1_warning_judge.py score --tasks t1/tasks.jsonl --answers t1/claude.jsonl
+```
+
+`score` prints accuracy, precision and recall for "unsafe", and the two baselines the engine offers
+today: reject every warning, or accept every warning. A passing run is a weaker label than a failing one,
+because the tests cover only part of the behaviour, so recall on "unsafe" is the number to trust most.
+
+`--limit 50` on `tasks` draws a random sample for a cheap first run. `run` resumes where it stopped.
+
+## 3. Trial 2, text-edit baseline
+
+Set up once:
+
+```bash
+git clone https://github.com/pharo-ai/graph-algorithms.git ~/src/graph-algorithms
+export PHARO_VM=/path/to/pharo          # the launcher script or VM
+export PHARO_IMAGE=/path/to/Pharo.image  # a clean image of the Pharo version Refazz used
+```
+
+Then:
+
+```bash
+python3 trial2_text_edit.py sample --export refazz-llm-graph-algorithms.jsonl --out t2/tasks.jsonl --per-refactoring 4
+python3 trial2_text_edit.py run    --tasks t2/tasks.jsonl --repo ~/src/graph-algorithms --ref v1.2.7 \
+    --backend claude --model claude-opus-5-5 --out t2/claude.jsonl \
+    --agent-arg=--permission-mode --agent-arg=acceptEdits
+python3 trial2_text_edit.py score  --tasks t2/tasks.jsonl --runs t2/claude.jsonl
+```
+
+`sample` takes, per refactoring, up to four attempts where the engine broke the tests and four where it
+did not. `run` first checks that the unmodified project passes its tests, then gives each task to the agent
+in a fresh git worktree, keeps the diff, and runs the tests with `run_pharo_tests.sh`. A task where the
+agent makes no edit is recorded as `no_edit`.
+
+The agent needs permission to edit files without asking. Pass the flag your CLI version uses through
+`--agent-arg`, as above for Claude Code; for Gemini CLI that is usually `--agent-arg=--yolo`. Check the
+flag with `claude --help` or `gemini --help` first.
+
+## Backends
+
+| Backend | Uses | Good for |
+| --- | --- | --- |
+| `claude` | Claude Code CLI, headless (`claude -p`) | Trials 1 and 2 with a Claude subscription |
+| `gemini` | Gemini CLI, headless (`gemini -p`) | Trials 1 and 2 with a Google account |
+| `anthropic` | Anthropic API, `ANTHROPIC_API_KEY` | Trial 1 numbers for a paper, pinned model |
+| `google` | Gemini API, `GEMINI_API_KEY` (AI Studio free tier) | Trial 1 numbers for a paper, pinned model |
+
+Every answer is stored with the backend, the model name passed and the raw reply, so a run can be
+reported and repeated.

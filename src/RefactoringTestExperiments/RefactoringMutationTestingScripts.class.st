@@ -19,7 +19,8 @@ Class {
 	#classInstVars : [
 		'logger',
 		'showResults',
-		'runUnion'
+		'runUnion',
+		'exporter'
 	],
 	#category : 'RefactoringTestExperiments-Scripts',
 	#package : 'RefactoringTestExperiments',
@@ -45,6 +46,7 @@ RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refa
 	coverage := collector runOn: [ analysis run ].
 	
 	report := RefactoringMutationReport new mutationAnalysis: analysis; coverage: coverage.
+	exporter ifNotNil: [ :e | e exportReport: report operators: operators label: self currentLabel ].
 	report printCsvOn: logger.
 	"report printOn: logger."
 	"((report mutationAnalysis generalResult terminatedMutants collect: [ :m | m exception ]) groupedBy: [ :e | e class name ]) printOn: logger." "groups error by class"
@@ -76,6 +78,27 @@ RefactoringMutationTestingScripts class >> configureCSVLoggerFor: aTestName [
 	logger
 		nextPutAll: 'Refactoring,no mutants,killed,alive,terminated,score,method coverage,covered/total no methods,node coverage,covered/total no nodes';
 		lf.
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> currentLabel [
+	"The label written to the logger just before the current run, if the logger keeps its contents."
+
+	(logger respondsTo: #contents) ifFalse: [ ^ '' ].
+	^ logger contents lines ifEmpty: [ '' ] ifNotEmpty: [ :lines | lines last ]
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> exporter: anExporter [
+	"When set, anExporter receives every finished run, for example a RefazzLLMTaskExporter"
+
+	exporter := anExporter
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> showAnalysisResults: aBoolean [
+
+	showResults := aBoolean
 ]
 
 { #category : 'accessing' }
