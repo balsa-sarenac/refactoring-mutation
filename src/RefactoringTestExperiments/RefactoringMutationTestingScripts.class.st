@@ -39,6 +39,7 @@ RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refa
 		            classesToMutate: classesToMutate;
 		            testClasses: testClasses;
 		            operators: operators.
+	exporter ifNotNil: [ :e | e configureAnalysis: analysis ].
 
 	"Calculate coverage of refactoring code while running mutation testing."
 	collector := DTCoverageCollector new.

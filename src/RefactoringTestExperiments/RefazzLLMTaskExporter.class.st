@@ -11,6 +11,12 @@ Export every refactoring for the graph algorithms project, modes EM1, EM2 and EM
 RefazzLLMTaskExporter exportGraphAlgorithms.
 ```
 
+Export with the full project test suite run on every attempt, instead of MuTalk's default of only the tests that cover the mutated method:
+
+```
+RefazzLLMTaskExporter exportGraphAlgorithmsWithFullSuite.
+```
+
 Export only Rename Method, all four modes:
 
 ```
@@ -28,7 +34,8 @@ Class {
 		'stream',
 		'project',
 		'modes',
-		'counter'
+		'counter',
+		'testSelectionStrategy'
 	],
 	#category : 'RefactoringTestExperiments-LLM',
 	#package : 'RefactoringTestExperiments',
@@ -60,9 +67,33 @@ RefazzLLMTaskExporter class >> exportGraphAlgorithms [
 ]
 
 { #category : 'exporting' }
+RefazzLLMTaskExporter class >> exportGraphAlgorithmsWithFullSuite [
+
+	<script>
+	^ self
+		  exportWith: GraphAlgorithmsRefactoringMutationTestingScripts
+		  project: 'graph-algorithms-fullsuite'
+		  runs: self allRuns
+		  modes: self defaultModes
+		  testSelectionStrategy: MTAllTestsMethodsRunningTestSelectionStrategy new
+]
+
+{ #category : 'exporting' }
 RefazzLLMTaskExporter class >> exportWith: aScriptsClass project: aName runs: runSelectors modes: modeNames [
+
+	^ self
+		  exportWith: aScriptsClass
+		  project: aName
+		  runs: runSelectors
+		  modes: modeNames
+		  testSelectionStrategy: nil
+]
+
+{ #category : 'exporting' }
+RefazzLLMTaskExporter class >> exportWith: aScriptsClass project: aName runs: runSelectors modes: modeNames testSelectionStrategy: aStrategyOrNil [
 	"Run the generic Refazz scripts of RefactoringMutationTestingScripts on aScriptsClass and write one JSON line per attempt.
-	The generic implementations are called directly, so the CSV logger of the subclass is not opened and the labels stay readable."
+	The generic implementations are called directly, so the CSV logger of the subclass is not opened and the labels stay readable.
+	aStrategyOrNil replaces the test selection strategy of every MuTalk analysis; nil keeps MuTalk's default."
 
 	| file exporter |
 	file := FileLocator imageDirectory asFileReference / ('refazz-llm-' , aName , '.jsonl').
@@ -72,6 +103,7 @@ RefazzLLMTaskExporter class >> exportWith: aScriptsClass project: aName runs: ru
 			            stream: out;
 			            project: aName;
 			            modes: modeNames;
+			            testSelectionStrategy: aStrategyOrNil;
 			            yourself.
 		aScriptsClass
 			logger: (WriteStream on: String new);
@@ -148,6 +180,12 @@ RefazzLLMTaskExporter >> exportReport: aReport operators: operators label: aStri
 	result terminatedMutants do: [ :each | self write: each outcome: 'did_not_complete' mode: mode label: aString ]
 ]
 
+{ #category : 'configuring' }
+RefazzLLMTaskExporter >> configureAnalysis: anAnalysis [
+
+	testSelectionStrategy ifNotNil: [ :strategy | anAnalysis testSelectionStrategy: strategy ]
+]
+
 { #category : 'describing' }
 RefazzLLMTaskExporter >> expressionOf: aRefactoring [
 	"Refactorings that define storeOn: are stored as is. Object>>storeOn: would follow the model up to Smalltalk globals and never end, so for the others write the class name and the instance variables that hold plain values."
@@ -213,6 +251,12 @@ RefazzLLMTaskExporter >> safe: aBlock [
 	^ aBlock
 		  on: Error
 		  do: [ :e | nil ]
+]
+
+{ #category : 'accessing' }
+RefazzLLMTaskExporter >> testSelectionStrategy: aStrategyOrNil [
+
+	testSelectionStrategy := aStrategyOrNil
 ]
 
 { #category : 'accessing' }
