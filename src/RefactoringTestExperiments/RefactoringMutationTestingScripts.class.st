@@ -19,7 +19,8 @@ Class {
 	#classInstVars : [
 		'logger',
 		'showResults',
-		'runUnion'
+		'runUnion',
+		'measureRefactoringCoverage'
 	],
 	#category : 'RefactoringTestExperiments-Scripts',
 	#package : 'RefactoringTestExperiments',
@@ -40,9 +41,12 @@ RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refa
 		            operators: operators.
 
 	"Calculate coverage of refactoring code while running mutation testing."
-	collector := DTCoverageCollector new.
-	collector methods: (refactoringsList flatCollect: [ :ref | ref methods ]).
-	coverage := collector runOn: [ analysis run ].
+	self shouldMeasureRefactoringCoverage
+		ifTrue: [
+			collector := DTCoverageCollector new.
+			collector methods: (refactoringsList flatCollect: [ :ref | ref methods ]).
+			coverage := collector runOn: [ analysis run ] ]
+		ifFalse: [ analysis run ].
 	
 	report := RefactoringMutationReport new mutationAnalysis: analysis; coverage: coverage.
 	report printCsvOn: logger.
@@ -81,6 +85,11 @@ RefactoringMutationTestingScripts class >> configureCSVLoggerFor: aTestName [
 { #category : 'accessing' }
 RefactoringMutationTestingScripts class >> logger: aWriteStream [ 
 	logger := aWriteStream
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> measureRefactoringCoverage: aBoolean [
+	measureRefactoringCoverage := aBoolean
 ]
 
 { #category : 'accessing' }
@@ -132,7 +141,7 @@ RefactoringMutationTestingScripts class >> runAddArgument [
 	testClasses := self testClasses.
 	classesToMutate := self classesToMutate.
 	classEnvironment := RBClassEnvironment classes:
-		                    classesToMutate , testClasses , { TStyledElement . TraitedClass }.
+		                    classesToMutate , testClasses , ({ #TStyledElement . #TraitedClass } collect: [ :each | Smalltalk globals at: each ifAbsent: [ nil ] ] thenSelect: [ :each | each notNil ]).
 	validName := MethodNameStrategy validAddArgMethodNames.
 	invalidName := MethodNameStrategy invalidAddArgMethodNames.
 	validPermutations := MethodNamePermutationsStrategy validAddArgPermutations.
@@ -562,6 +571,12 @@ RefactoringMutationTestingScripts class >> runRenameMethod [
 		          calculateRefactoringCoverageFor:
 		          { RBAddParameterRefactoring }
 		          using: operators.
+]
+
+{ #category : 'asserting' }
+RefactoringMutationTestingScripts class >> shouldMeasureRefactoringCoverage [
+
+	^ measureRefactoringCoverage ifNil: [ measureRefactoringCoverage := true ]
 ]
 
 { #category : 'asserting' }
