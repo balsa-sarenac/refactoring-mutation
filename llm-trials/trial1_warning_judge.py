@@ -68,6 +68,35 @@ def format_changes(changes, limit=6000):
     return text if len(text) <= limit else text[:limit] + "\n(truncated)"
 
 
+# Pharo 15 warns on a rename that shadows an instance variable, where Pharo 13 rejected it,
+# so these tasks have no Pharo 13 counterpart.
+DEFAULT_EXCLUDED_REFACTORINGS = ("Rename Argument Or Temporary",)
+
+
+def stratified_sample(tasks, limit, seed):
+    """Equal numbers per (refactoring, label) cell where possible, leftovers from the largest cells."""
+    rng = random.Random(seed)
+    cells = defaultdict(list)
+    for t in tasks:
+        cells[(t["refactoring"], t["label"])].append(t)
+    for key in sorted(cells):
+        rng.shuffle(cells[key])
+    if not limit or limit >= len(tasks):
+        return [t for key in sorted(cells) for t in cells[key]]
+    share = limit // len(cells)
+    taken = {key: min(share, len(cells[key])) for key in cells}
+    left = limit - sum(taken.values())
+    while left > 0:
+        key = max(sorted(cells), key=lambda k: len(cells[k]) - taken[k])
+        if len(cells[key]) == taken[key]:
+            break
+        taken[key] += 1
+        left -= 1
+    sample = [t for key in sorted(cells) for t in cells[key][: taken[key]]]
+    rng.shuffle(sample)
+    return sample
+
+
 def cmd_tasks(args):
     records = [r for r in read_jsonl(args.export) if r.get("mode") == "EM4"]
     tasks = []
@@ -91,7 +120,11 @@ def cmd_tasks(args):
             "label": "unsafe" if r["outcome"] in UNSAFE_OUTCOMES else "safe",
             "prompt": prompt,
         })
-    if args.limit and len(tasks) > args.limit:
+    if args.stratify:
+        excluded = set(DEFAULT_EXCLUDED_REFACTORINGS) - set(args.include_refactoring)
+        tasks = [t for t in tasks if t["refactoring"] not in excluded]
+        tasks = stratified_sample(tasks, args.limit, args.seed)
+    elif args.limit and len(tasks) > args.limit:
         random.Random(args.seed).shuffle(tasks)
         tasks = tasks[: args.limit]
     write_jsonl(args.out, tasks)
@@ -188,6 +221,10 @@ def main():
     t.add_argument("--out", required=True)
     t.add_argument("--limit", type=int, default=0, help="random sample size, 0 for all")
     t.add_argument("--seed", type=int, default=7)
+    t.add_argument("--stratify", action="store_true",
+                   help="sample --limit tasks evenly over (refactoring, label) cells, without Rename Argument Or Temporary")
+    t.add_argument("--include-refactoring", action="append", default=[],
+                   help="with --stratify, keep a refactoring excluded by default, e.g. 'Rename Argument Or Temporary'")
     r = sub.add_parser("run")
     r.add_argument("--tasks", required=True)
     r.add_argument("--backend", choices=["claude", "gemini", "agy", "anthropic", "google"], required=True)
