@@ -148,6 +148,31 @@ RefazzLLMTaskExporter >> exportReport: aReport operators: operators label: aStri
 	result terminatedMutants do: [ :each | self write: each outcome: 'did_not_complete' mode: mode label: aString ]
 ]
 
+{ #category : 'describing' }
+RefazzLLMTaskExporter >> expressionOf: aRefactoring [
+	"Refactorings that define storeOn: are stored as is. Object>>storeOn: would follow the model up to Smalltalk globals and never end, so for the others write the class name and the instance variables that hold plain values."
+
+	(aRefactoring class lookupSelector: #storeOn:) methodClass == Object ifFalse: [ ^ aRefactoring storeString ].
+	^ String streamContents: [ :s |
+		  s nextPutAll: aRefactoring class name; nextPutAll: ' {'.
+		  aRefactoring class allInstVarNames do: [ :name |
+			  (self plainValueString: (aRefactoring instVarNamed: name)) ifNotNil: [ :value |
+				  s space; nextPutAll: name; nextPutAll: ': '; nextPutAll: value; nextPut: $. ] ].
+		  s nextPutAll: ' }' ]
+]
+
+{ #category : 'describing' }
+RefazzLLMTaskExporter >> plainValueString: anObject [
+
+	anObject ifNil: [ ^ nil ].
+	anObject isLiteral ifTrue: [ ^ anObject storeString ].
+	(anObject isKindOf: Interval) ifTrue: [ ^ anObject printString ].
+	(anObject isKindOf: Behavior) ifTrue: [ ^ anObject name asString ].
+	((anObject class name beginsWith: 'RB') and: [ (anObject class name endsWith: 'Class') or: [ anObject class name endsWith: 'Metaclass' ] ])
+		ifTrue: [ ^ anObject name asString ].
+	^ nil
+]
+
 { #category : 'initialization' }
 RefazzLLMTaskExporter >> initialize [
 
@@ -221,7 +246,7 @@ RefazzLLMTaskExporter >> write: anEvaluationResult outcome: outcome mode: mode l
 		at: 'node_source' put: (self safe: [ node sourceCode asString ]);
 		at: 'node_interval' put: (self safe: [ Array with: node start with: node stop ]);
 		at: 'refactoring_description' put: (self safe: [ mutant refactoring printString ]);
-		at: 'refactoring_expression' put: (self safe: [ mutant refactoring storeString ]);
+		at: 'refactoring_expression' put: (self safe: [ self expressionOf: mutant refactoring ]);
 		at: 'failed_applicability' put: (self describeConditions: (self safe: [ mutant failedApplicabilityPreconditions ]));
 		at: 'failed_behavior_preserving' put: (self describeConditions: (self safe: [ mutant failedBehaviorPreservingPreconditions ]));
 		at: 'changes' put: (self changesOf: (self safe: [ mutant refactoring ]));
