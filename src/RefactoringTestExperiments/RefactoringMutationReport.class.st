@@ -72,6 +72,11 @@ RefactoringMutationReport >> printCsvOn: aStream [
 	aStream nextPutAll: '%,'.
 	aStream print: result elapsedTime.
 	aStream nextPutAll: ','.
+	coverage ifNil: [
+		"Coverage of the refactoring code was not measured"
+		aStream nextPutAll: ',,,'.
+		aStream nextPut: Character lf.
+		^ self ].
 	aStream print:
 		(100.0 * coverage methods size / coverage collector methods size)
 			rounded.
@@ -97,6 +102,7 @@ RefactoringMutationReport >> printOn: aStream [
 	aStream print: mutationAnalysis generalResult.
 	aStream nextPut: Character space.
 	aStream print: mutationAnalysis generalResult elapsedTime.
+	coverage ifNil: [ ^ self ].
 	aStream nextPut: Character space.
 	aStream nextPutAll: 'Method coverage: '.
 	aStream print:

@@ -19,7 +19,8 @@ Class {
 	#classInstVars : [
 		'logger',
 		'showResults',
-		'runUnion'
+		'runUnion',
+		'measureRefactoringCoverage'
 	],
 	#category : 'RefactoringTestExperiments-Scripts',
 	#package : 'RefactoringTestExperiments',
@@ -39,10 +40,13 @@ RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refa
 		            testClasses: testClasses;
 		            operators: operators.
 
-	"Calculate coverage of refactoring code while running mutation testing."
-	collector := DTCoverageCollector new.
-	collector methods: (refactoringsList flatCollect: [ :ref | ref methods ]).
-	coverage := collector runOn: [ analysis run ].
+	"Calculate coverage of refactoring code while running mutation testing, unless it is switched off."
+	self shouldMeasureRefactoringCoverage
+		ifTrue: [
+			collector := DTCoverageCollector new.
+			collector methods: (refactoringsList flatCollect: [ :ref | ref methods ]).
+			coverage := collector runOn: [ analysis run ] ]
+		ifFalse: [ analysis run ].
 	
 	report := RefactoringMutationReport new mutationAnalysis: analysis; coverage: coverage.
 	report printCsvOn: logger.
@@ -81,6 +85,14 @@ RefactoringMutationTestingScripts class >> configureCSVLoggerFor: aTestName [
 { #category : 'accessing' }
 RefactoringMutationTestingScripts class >> logger: aWriteStream [ 
 	logger := aWriteStream
+]
+
+{ #category : 'accessing' }
+RefactoringMutationTestingScripts class >> measureRefactoringCoverage: aBoolean [
+	"Switch off to run the analysis without measuring coverage of the refactoring code.
+	On Pharo 15 the coverage collector can grow the image past 5 GB during a run."
+
+	measureRefactoringCoverage := aBoolean
 ]
 
 { #category : 'accessing' }
@@ -562,6 +574,12 @@ RefactoringMutationTestingScripts class >> runRenameMethod [
 		          calculateRefactoringCoverageFor:
 		          { RBAddParameterRefactoring }
 		          using: operators.
+]
+
+{ #category : 'asserting' }
+RefactoringMutationTestingScripts class >> shouldMeasureRefactoringCoverage [
+
+	^ measureRefactoringCoverage ifNil: [ measureRefactoringCoverage := true ]
 ]
 
 { #category : 'asserting' }
