@@ -161,6 +161,20 @@ RefactoringMutationOperator >> getInputsForNode: affectedNode [
 ]
 
 { #category : 'mutant generation' }
+RefactoringMutationOperator >> nodesOf: aParseTree [
+	"The parse tree itself followed by all its children.
+	Up to Pharo 13, allChildren included the receiver; from Pharo 15 it does not, which left method-level
+	refactorings such as Rename Method without any mutant. Adding the root keeps the old node order on both."
+
+	| nodes |
+	nodes := aParseTree allChildren.
+	(nodes includes: aParseTree) ifTrue: [ ^ nodes ].
+	^ (OrderedCollection with: aParseTree)
+		  addAll: nodes;
+		  yourself
+]
+
+{ #category : 'mutant generation' }
 RefactoringMutationOperator >> mutationsFor: aCompiledMethod with: aParseTree [
 
 	| mutants |
@@ -168,7 +182,7 @@ RefactoringMutationOperator >> mutationsFor: aCompiledMethod with: aParseTree [
 		 aCompiledMethod hasPragmaNamed: #ignoreForCoverage ]) ifTrue: [
 		^ #(  ) ].
 	
-	mutants := (aParseTree allChildren collectWithIndex: [ :aNode :index |
+	mutants := ((self nodesOf: aParseTree) collectWithIndex: [ :aNode :index |
 		"We create a mutation for each combination of inputs"
 		strategies collect: [ :strategy |
 		  RefactoringMutation
