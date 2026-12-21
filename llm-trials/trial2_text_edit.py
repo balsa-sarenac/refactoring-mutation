@@ -135,6 +135,7 @@ def cmd_run(args):
                                 timeout=args.agent_timeout, extra_args=args.agent_arg)
         except Exception as e:
             answer = {"text": "", "error": repr(e)}
+        git(checkout, "add", "--intent-to-add", "--all")
         diff = git(checkout, "diff")
         if diff.strip():
             tests = run_tests(checkout, args.test_timeout)

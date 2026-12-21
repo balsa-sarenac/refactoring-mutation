@@ -58,7 +58,7 @@ Then:
 python3 trial2_text_edit.py sample --export refazz-llm-graph-algorithms.jsonl --out t2/tasks.jsonl --per-refactoring 4
 python3 trial2_text_edit.py run    --tasks t2/tasks.jsonl --repo ~/src/graph-algorithms --ref v1.2.7 \
     --backend claude --model claude-opus-5-5 --out t2/claude.jsonl \
-    --agent-arg=--permission-mode --agent-arg=acceptEdits
+    --agent-arg=--allowedTools --agent-arg='Edit(./**)' --agent-arg='Write(./**)'
 python3 trial2_text_edit.py score  --tasks t2/tasks.jsonl --runs t2/claude.jsonl
 ```
 
@@ -67,9 +67,14 @@ did not. `run` first checks that the unmodified project passes its tests, then g
 in a fresh git worktree, keeps the diff, and runs the tests with `run_pharo_tests.sh`. A task where the
 agent makes no edit is recorded as `no_edit`.
 
-The agent needs permission to edit files without asking. Pass the flag your CLI version uses through
-`--agent-arg`, as above for Claude Code; for Gemini CLI that is usually `--agent-arg=--yolo`. Check the
-flag with `claude --help` or `gemini --help` first.
+The agent needs permission to edit files without asking. Pass the flags your CLI version uses through
+`--agent-arg`, as above for Claude Code: the two allow rules let it edit and create files inside the
+worktree only, and it gets no shell. In print mode `--permission-mode acceptEdits` alone was not enough,
+and every edit was denied. For Gemini CLI the flag is usually `--agent-arg=--yolo`, which also allows
+shell commands. Antigravity (`agy`) in print mode cannot approve shell commands, and the agent stops at
+the first one it tries, so use `--dangerously-skip-permissions` or an allow list in `--settings`. Check
+the flags with `claude --help`, `gemini --help` or `agy --help` first. The recorded diff includes files
+the agent created.
 
 ## Backends
 
