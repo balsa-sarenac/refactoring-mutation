@@ -53,16 +53,19 @@ def call_model(prompt, backend, model, cwd=None, timeout=900, extra_args=None):
     Backends:
       claude      Claude Code CLI in headless mode (uses your Claude subscription or API key)
       gemini      Gemini CLI in headless mode (uses your Google account or API key)
+      agy         Google Antigravity CLI in print mode (uses your Antigravity account)
       anthropic   Anthropic API through the anthropic package, needs ANTHROPIC_API_KEY
       google      Gemini API through the google-genai package, needs GEMINI_API_KEY
     The CLI backends can edit files in cwd, which trial 2 relies on.
     """
     started = time.time()
-    if backend in ("claude", "gemini"):
+    if backend in ("claude", "gemini", "agy"):
         exe = shutil.which(backend)
         if not exe:
             raise RuntimeError(f"{backend} CLI not found on PATH")
         if backend == "claude":
+            cmd = [exe, "-p", prompt, "--output-format", "json", "--model", model]
+        elif backend == "agy":
             cmd = [exe, "-p", prompt, "--output-format", "json", "--model", model]
         else:
             cmd = [exe, "-p", prompt, "--output-format", "json", "-m", model]
@@ -77,8 +80,12 @@ def call_model(prompt, backend, model, cwd=None, timeout=900, extra_args=None):
             text = parsed.get("result") or parsed.get("response") or ""
         else:
             text = raw
+        reported = None
+        if isinstance(parsed, dict):
+            reported = parsed.get("model") or list((parsed.get("modelUsage") or {}).keys()) or None
         return {
             "text": text,
+            "model_reported": reported,
             "raw": parsed if parsed is not None else raw,
             "stderr": proc.stderr[-4000:],
             "returncode": proc.returncode,

@@ -190,7 +190,7 @@ def main():
     t.add_argument("--seed", type=int, default=7)
     r = sub.add_parser("run")
     r.add_argument("--tasks", required=True)
-    r.add_argument("--backend", choices=["claude", "gemini", "anthropic", "google"], required=True)
+    r.add_argument("--backend", choices=["claude", "gemini", "agy", "anthropic", "google"], required=True)
     r.add_argument("--model", required=True)
     r.add_argument("--out", required=True)
     s = sub.add_parser("score")

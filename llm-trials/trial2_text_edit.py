@@ -188,7 +188,7 @@ def main():
     r.add_argument("--tasks", required=True)
     r.add_argument("--repo", required=True, help="a git clone of the project")
     r.add_argument("--ref", default="v1.2.7", help="the version Refazz ran on")
-    r.add_argument("--backend", choices=["claude", "gemini"], required=True)
+    r.add_argument("--backend", choices=["claude", "gemini", "agy"], required=True)
     r.add_argument("--model", required=True)
     r.add_argument("--out", required=True)
     r.add_argument("--agent-arg", action="append", default=[],

@@ -77,6 +77,7 @@ flag with `claude --help` or `gemini --help` first.
 | --- | --- | --- |
 | `claude` | Claude Code CLI, headless (`claude -p`) | Trials 1 and 2 with a Claude subscription |
 | `gemini` | Gemini CLI, headless (`gemini -p`) | Trials 1 and 2 with a Google account |
+| `agy` | Google Antigravity CLI, print mode (`agy -p`) | Trials 1 and 2 with an Antigravity account; see `agy models` |
 | `anthropic` | Anthropic API, `ANTHROPIC_API_KEY` | Trial 1 numbers for a paper, pinned model |
 | `google` | Gemini API, `GEMINI_API_KEY` (AI Studio free tier) | Trial 1 numbers for a paper, pinned model |
 
