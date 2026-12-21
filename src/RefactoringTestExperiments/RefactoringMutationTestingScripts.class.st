@@ -141,7 +141,7 @@ RefactoringMutationTestingScripts class >> runAddArgument [
 	testClasses := self testClasses.
 	classesToMutate := self classesToMutate.
 	classEnvironment := RBClassEnvironment classes:
-		                    classesToMutate , testClasses , { TStyledElement . TraitedClass }.
+		                    classesToMutate , testClasses , ({ #TStyledElement . #TraitedClass } collect: [ :each | Smalltalk globals at: each ifAbsent: [ nil ] ] thenSelect: [ :each | each notNil ]).
 	validName := MethodNameStrategy validAddArgMethodNames.
 	invalidName := MethodNameStrategy invalidAddArgMethodNames.
 	validPermutations := MethodNamePermutationsStrategy validAddArgPermutations.
