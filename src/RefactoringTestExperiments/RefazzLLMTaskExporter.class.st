@@ -77,11 +77,17 @@ RefazzLLMTaskExporter class >> exportWith: aScriptsClass project: aName runs: ru
 			logger: (WriteStream on: String new);
 			showAnalysisResults: false;
 			exporter: exporter.
+		"The export does not need coverage of the refactoring code, and on Pharo 15 measuring it exhausts memory"
+		(aScriptsClass respondsTo: #measureRefactoringCoverage:) ifTrue: [
+			aScriptsClass measureRefactoringCoverage: false ].
 		[
 		runSelectors do: [ :selector |
 			(RefactoringMutationTestingScripts class >> selector)
 				valueWithReceiver: aScriptsClass
-				arguments: #(  ) ] ] ensure: [ aScriptsClass exporter: nil ] ].
+				arguments: #(  ) ] ] ensure: [
+			aScriptsClass exporter: nil.
+			(aScriptsClass respondsTo: #measureRefactoringCoverage:) ifTrue: [
+				aScriptsClass measureRefactoringCoverage: true ] ] ].
 	^ file
 ]
 
