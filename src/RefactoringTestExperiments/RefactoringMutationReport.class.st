@@ -73,7 +73,6 @@ RefactoringMutationReport >> printCsvOn: aStream [
 	aStream print: result elapsedTime.
 	aStream nextPutAll: ','.
 	coverage ifNil: [
-		"Coverage of the refactoring code was not measured"
 		aStream nextPutAll: ',,,'.
 		aStream nextPut: Character lf.
 		^ self ].

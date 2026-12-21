@@ -40,7 +40,7 @@ RefactoringMutationTestingScripts class >> calculateRefactoringCoverageFor: refa
 		            testClasses: testClasses;
 		            operators: operators.
 
-	"Calculate coverage of refactoring code while running mutation testing, unless it is switched off."
+	"Calculate coverage of refactoring code while running mutation testing."
 	self shouldMeasureRefactoringCoverage
 		ifTrue: [
 			collector := DTCoverageCollector new.
@@ -89,9 +89,6 @@ RefactoringMutationTestingScripts class >> logger: aWriteStream [
 
 { #category : 'accessing' }
 RefactoringMutationTestingScripts class >> measureRefactoringCoverage: aBoolean [
-	"Switch off to run the analysis without measuring coverage of the refactoring code.
-	On Pharo 15 the coverage collector can grow the image past 5 GB during a run."
-
 	measureRefactoringCoverage := aBoolean
 ]
 
