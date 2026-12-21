@@ -21,10 +21,21 @@ GraphAlgorithmsRefactoringMutationTestingScripts class >> reload [
 	<script>
 	super reload.
 	EpMonitor disableDuring: [
-		Metacello new
-			repository: 'github://pharo-ai/graph-algorithms:v1.2.7';
-			baseline: 'AIGraphAlgorithms';
-			load ]
+		self retryNetwork: [
+			Metacello new
+				repository: 'github://pharo-ai/graph-algorithms:v1.2.7';
+				baseline: 'AIGraphAlgorithms';
+				load ] ]
+]
+
+{ #category : 'cleaning' }
+GraphAlgorithmsRefactoringMutationTestingScripts class >> retryNetwork: aBlock [
+	1 to: 5 do: [ :attempt |
+		[ ^ aBlock value ]
+			on: MetacelloResolutionError , IceGenericError
+			do: [ :e |
+				attempt = 5 ifTrue: [ e pass ].
+				(Delay forSeconds: 30 * attempt) wait ] ]
 ]
 
 { #category : 'accessing' }
