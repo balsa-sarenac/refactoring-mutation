@@ -4,7 +4,8 @@
 #
 #   PHARO_VM=/path/to/pharo PHARO_IMAGE=/path/to/Pharo.image ./run_pharo_tests.sh /path/to/checkout
 #
-# Use the same Pharo version as the Refazz runs. Override BASELINE and TEST_PACKAGES for another project.
+# Use the same Pharo version as the Refazz runs. Override BASELINE and TEST_PACKAGES for another project, and
+# set EXCLUDE_TESTS (space separated, Class>>selector) to leave out tests that fail before any change.
 set -euo pipefail
 
 CHECKOUT="$(cd "$1" && pwd)"
@@ -21,6 +22,7 @@ SOURCES_DIR="$(dirname "$PHARO_IMAGE")"
 cp "$SOURCES_DIR"/*.sources "$WORK/" 2>/dev/null || true
 
 PACKAGES_ST="$(printf "'%s' " $TEST_PACKAGES)"
+EXCLUDE_ST="$(printf "'%s' " ${EXCLUDE_TESTS:-})"
 # Tonel needs the source folder named in .project, as the github:// URL in the Refazz scripts reads it
 SRC_DIR="$(sed -n "s/.*'srcDirectory' *: *'\([^']*\)'.*/\1/p" "$CHECKOUT/.project" 2>/dev/null || true)"
 REPO_DIR="$CHECKOUT${SRC_DIR:+/$SRC_DIR}"
@@ -44,7 +46,8 @@ suite := TestSuite named: 'refazz-llm'.
 #( ${PACKAGES_ST}) do: [ :name |
 	((PackageOrganizer default packageNamed: name) definedClasses
 		select: [ :c | c isTestCase and: [ c isAbstract not ] ])
-		do: [ :c | suite addTests: c suite tests ] ].
+		do: [ :c | suite addTests: (c suite tests reject: [ :t |
+			#( ${EXCLUDE_ST}) includes: t class name , '>>' , t selector ]) ] ].
 result := suite run.
 json := STONJSON toString: (Dictionary new
 	at: 'passed' put: result passedCount;

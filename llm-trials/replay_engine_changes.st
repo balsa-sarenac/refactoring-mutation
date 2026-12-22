@@ -1,6 +1,7 @@
 "Apply the changes the refactoring engine recorded for one attempt, then run the project tests.
 Input: JSON list at $REPLAY_IN of {kind, description, new}, as in the export's changes field.
-Tests: the TestCase subclasses in $TEST_PACKAGES (space separated), as run_pharo_tests.sh runs them.
+Tests: the TestCase subclasses in $TEST_PACKAGES (space separated), as run_pharo_tests.sh runs them,
+without the tests named in $EXCLUDE_TESTS (space separated, 'Class>>selector').
 Prints REFAZZ_APPLY_ERROR on a change it cannot apply, then REFAZZ_RESULT {json}.
 Run in a throwaway copy of an image that has the project loaded:
   REPLAY_IN=... TEST_PACKAGES=... pharo --headless X.image st replay_engine_changes.st"
@@ -42,7 +43,8 @@ suite := TestSuite named: 'refazz-replay'.
 ((env at: 'TEST_PACKAGES' ifAbsent: [ 'AI-Algorithms-Graph-Tests' ]) substrings: ' ') do: [ :name |
 	((PackageOrganizer default packageNamed: name) definedClasses
 		select: [ :c | c isTestCase and: [ c isAbstract not ] ])
-		do: [ :c | suite addTests: c suite tests ] ].
+		do: [ :c | suite addTests: (c suite tests reject: [ :t |
+			((env at: 'EXCLUDE_TESTS' ifAbsent: [ '' ]) substrings: ' ') includes: t class name , '>>' , t selector ]) ] ].
 result := suite run.
 json := STONJSON toString: (Dictionary new
 	at: 'passed' put: result passedCount;

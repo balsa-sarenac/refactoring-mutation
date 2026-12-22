@@ -183,13 +183,52 @@ the agent made another way can also silently override an inherited method. To ju
 same rule, run `strict_labels.py prepare --runs ...`, then `inherited_overrides.st`, then
 `strict_labels.py agent`, and pass its output with `--agent-overrides`.
 
+## 6. A second project: Artefact
+
+Artefact (`pharo-contributions/Artefact` at commit 0865285, the version the Refazz scripts load) runs through
+the same scripts. On Pharo 15 two of its 47 tests fail before any change, both outside the code the
+refactorings touch: `PDFDemosTest>>testAllDemos` reads an undeclared variable in `JPEGReadWriter>>width`, and
+`PDFGeneratorTest>>testGeneratePDFFormat` sends `closeTo:` to a `UnitValue`. MuTalk leaves red tests out of its
+analysis already. The trial scripts leave them out when `EXCLUDE_TESTS` names them:
+
+```bash
+export EXCLUDE_TESTS='PDFDemosTest>>testAllDemos PDFGeneratorTest>>testGeneratePDFFormat'
+export TEST_PACKAGES=Artefact-Core-Tests BASELINE=Artefact PROJECT_PREFIX=Artefact-Core
+```
+
+Notes for the export (`RefazzLLMTaskExporter exportArtefact`):
+- It needs the Pharo 15 fixes of the compatibility branch, in particular `RefactoringMutationOperator>>nodesOf:`.
+  On Pharo 15 `allChildren` no longer includes the method node, so without it Rename Method and Add Argument
+  produce no mutants at all.
+- Every run reloads Artefact and its dependencies from GitHub. Iceberg clones `github://` URLs over SSH; set
+  `Iceberg remoteTypeSelector: #httpsUrl` (and point existing clones in `pharo-local` at HTTPS) when SSH is
+  not available unattended.
+
+Trial 1 labels come from `trial1_relabel.py`, which replays each task's recorded changes in an image with
+Artefact loaded and runs the whole suite; there is no manual review, so `full+manual` equals `full_suite`:
+
+```bash
+PHARO_IMAGE=art/a.image python3 trial1_relabel.py --tasks t1a/sample200.jsonl \
+    --export refazz-llm-artefact.jsonl --out t1a/sample200-fullsuite.jsonl --jobs 3
+```
+
+Trial 3 with Gemini uses `--backend agy`. Antigravity has no per-session MCP flag, so each task's agent folder
+becomes a workspace with a plugin under `.agents/plugins/pharo` that declares the pharo MCP server, and a
+`PreToolUse` hook, `trial3_agy_gate.py`, that denies every tool except that server's (and reading its tool
+schemas and long results). The global Antigravity configuration is not touched.
+
+```bash
+python3 trial3_image_tools.py run --tasks t2a/tasks.jsonl --condition code --backend agy \
+    --model gemini-4-neon-high --out t3g/code.jsonl --logs t3g/logs
+```
+
 ## Backends
 
 | Backend | Uses | Good for |
 | --- | --- | --- |
 | `claude` | Claude Code CLI, headless (`claude -p`) | Trials 1 and 2 with a Claude subscription |
 | `gemini` | Gemini CLI, headless (`gemini -p`) | Trials 1 and 2 with a Google account |
-| `agy` | Google Antigravity CLI, print mode (`agy -p`) | Trials 1 and 2 with an Antigravity account; see `agy models` |
+| `agy` | Google Antigravity CLI, print mode (`agy -p`) | Trials 1 to 3 with an Antigravity account; see `agy models` |
 | `anthropic` | Anthropic API, `ANTHROPIC_API_KEY` | Trial 1 numbers for a paper, pinned model |
 | `google` | Gemini API, `GEMINI_API_KEY` (AI Studio free tier) | Trial 1 numbers for a paper, pinned model |
 

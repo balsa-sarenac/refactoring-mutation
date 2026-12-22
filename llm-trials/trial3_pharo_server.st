@@ -3,13 +3,15 @@ Listens on 127.0.0.1:$TOOL_PORT. POST /call with JSON {tool, args} answers JSON 
 Tools for condition B (fixed tools): list_classes, get_class, get_method, senders_of, implementors_of,
 run_tests, apply_refactoring, and for B with undo also undo_last_refactoring. Condition C (code mode) uses eval and run_tests. The driver also uses
 snapshot (sources of the project's classes and methods) and quit.
-$PROJECT_PREFIX selects the project packages by name prefix and $TEST_PACKAGES (space separated) the tests.
+$PROJECT_PREFIX selects the project packages by name prefix and $TEST_PACKAGES (space separated) the tests;
+$EXCLUDE_TESTS (space separated, 'Class>>selector') leaves out tests that fail before any change.
 Run: TOOL_PORT=... pharo --headless X.image st trial3_pharo_server.st"
 
-| env prefix testPackages projectPackages projectClasses classNamed methodKey json tools server conditionText refactoringBuilders apply |
+| env prefix testPackages excludedTests projectPackages projectClasses classNamed methodKey json tools server conditionText refactoringBuilders apply |
 env := OSEnvironment current.
 prefix := env at: 'PROJECT_PREFIX' ifAbsent: [ 'AI-Algorithms-' ].
 testPackages := (env at: 'TEST_PACKAGES' ifAbsent: [ 'AI-Algorithms-Graph-Tests' ]) substrings: ' '.
+excludedTests := (env at: 'EXCLUDE_TESTS' ifAbsent: [ '' ]) substrings: ' '.
 projectPackages := [ PackageOrganizer default packages select: [ :p | p name beginsWith: prefix ] ].
 projectClasses := [ projectPackages value flatCollect: [ :p | p definedClasses ] ].
 classNamed := [ :name |
@@ -178,7 +180,7 @@ tools
 		testPackages do: [ :name |
 			((PackageOrganizer default packageNamed: name) definedClasses
 				select: [ :c | c isTestCase and: [ c isAbstract not ] ])
-				do: [ :c | suite addTests: c suite tests ] ].
+				do: [ :c | suite addTests: (c suite tests reject: [ :t | excludedTests includes: t class name , '>>' , t selector ]) ] ].
 		result := suite run.
 		Dictionary new
 			at: 'passed' put: result passedCount;

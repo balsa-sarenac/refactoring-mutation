@@ -20,6 +20,9 @@ and the sources of the project's classes are compared with those at the start.
 For tasks from trial3_warned.py, which carry the engine's recorded changes, `run` also records whether the
 agent's result is the engine's change.
 
+With --backend agy the agent is Antigravity: the MCP server comes from a plugin in the agent's workspace
+and trial3_agy_gate.py denies every tool but the server's (see agy_workspace).
+
 `run` needs PHARO_VM and PHARO_IMAGE (a clean image with the project loaded, as for run_pharo_tests.sh).
 """
 
@@ -207,6 +210,23 @@ def summarize_calls(calls, condition):
     return summary
 
 
+def agy_workspace(agent_dir, server, gate_log):
+    """Make agent_dir an Antigravity workspace whose only tools are the pharo MCP server's.
+
+    agy has no per-session MCP configuration, so the server comes from a plugin inside the workspace
+    (.agents/plugins/pharo), which leaves the user's global configuration alone. The plugin's
+    PreToolUse hook, trial3_agy_gate.py, denies every other tool. Returns the agy arguments."""
+    subprocess.run(["git", "init", "-q", str(agent_dir)], check=True)
+    plugin = agent_dir / ".agents" / "plugins" / "pharo"
+    plugin.mkdir(parents=True)
+    (plugin / "plugin.json").write_text(json.dumps({"name": "pharo"}))
+    (plugin / "mcp_config.json").write_text(json.dumps({"mcpServers": {"pharo": server}}))
+    gate = f"python3 {HERE / 'trial3_agy_gate.py'} pharo_pharo {Path(gate_log).resolve()}"
+    (plugin / "hooks.json").write_text(json.dumps(
+        {"gate": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": gate}]}]}}))
+    return ["--dangerously-skip-permissions", "--settings", json.dumps({"trustedWorkspaces": [str(agent_dir)]})]
+
+
 def cmd_run(args):
     tasks = read_jsonl(args.tasks)
     if args.only:
@@ -230,19 +250,22 @@ def cmd_run(args):
             before = tool_call(url, "snapshot")
             log_path = logs / f"{t['id']}.jsonl"
             log_path.unlink(missing_ok=True)
-            config = folder / "mcp.json"
-            config.write_text(json.dumps({"mcpServers": {"pharo": {
-                "command": "python3", "args": [str(HERE / "trial3_mcp_proxy.py")],
-                "env": {"PHARO_TOOL_URL": url, "TOOLSET": args.condition, "TOOL_LOG": str(log_path.resolve())}}}}))
+            server = {"command": "python3", "args": [str(HERE / "trial3_mcp_proxy.py")],
+                      "env": {"PHARO_TOOL_URL": url, "TOOLSET": args.condition, "TOOL_LOG": str(log_path.resolve())}}
             agent_dir = folder / "agent"
             agent_dir.mkdir()
             instruction = trial3_instruction(t, args.condition)
-            agent_args = ["--mcp-config", str(config), "--strict-mcp-config",
-                          "--permission-mode", "default", "--allowedTools", "mcp__pharo",
-                          "--disallowedTools", "Bash", "Edit", "Write", "NotebookEdit", "Read", "Grep", "Glob",
-                          "WebFetch", "WebSearch"]
+            if args.backend == "agy":
+                agent_args = agy_workspace(agent_dir, server, logs / f"{t['id']}.gate.jsonl")
+            else:
+                config = folder / "mcp.json"
+                config.write_text(json.dumps({"mcpServers": {"pharo": server}}))
+                agent_args = ["--mcp-config", str(config), "--strict-mcp-config",
+                              "--permission-mode", "default", "--allowedTools", "mcp__pharo",
+                              "--disallowedTools", "Bash", "Edit", "Write", "NotebookEdit", "Read", "Grep", "Glob",
+                              "WebFetch", "WebSearch"]
             try:
-                answer = call_model(instruction, "claude", args.model, cwd=agent_dir,
+                answer = call_model(instruction, args.backend, args.model, cwd=agent_dir,
                                     timeout=args.agent_timeout, extra_args=agent_args)
             except Exception as e:
                 answer = {"text": "", "error": repr(e)}
@@ -258,7 +281,7 @@ def cmd_run(args):
             touched_tests = sorted({k.split(">>")[0] for k in re.findall(r"^[ab]/(\S+)", diff, re.M)
                                     if "Test" in k.split(">>")[0]})
             result = {
-                "id": t["id"], "condition": args.condition, "backend": "claude", "model": args.model,
+                "id": t["id"], "condition": args.condition, "backend": args.backend, "model": args.model,
                 "agent_outcome": outcome, "engine_outcome": t["engine_outcome"], "diff": diff, "tests": tests,
                 "touched_test_classes": touched_tests, "tool_calls": summarize_calls(calls, args.condition),
                 "answer": answer,
@@ -336,6 +359,8 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("--tasks", required=True, help="a trial 2 tasks file")
     r.add_argument("--condition", choices=["fixed", "fixed-undo", "code"], required=True)
+    r.add_argument("--backend", choices=["claude", "agy"], default="claude",
+                   help="claude: Claude Code with --mcp-config; agy: Antigravity with a workspace plugin")
     r.add_argument("--model", required=True)
     r.add_argument("--out", required=True)
     r.add_argument("--logs", required=True, help="folder for the per-task tool call logs")

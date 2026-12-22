@@ -56,6 +56,17 @@ RefazzLLMTaskExporter class >> defaultModes [
 ]
 
 { #category : 'exporting' }
+RefazzLLMTaskExporter class >> exportArtefact [
+
+	<script>
+	^ self
+		  exportWith: ArtefactRefactoringMutationTestingScripts
+		  project: 'artefact'
+		  runs: self allRuns
+		  modes: self defaultModes
+]
+
+{ #category : 'exporting' }
 RefazzLLMTaskExporter class >> exportGraphAlgorithms [
 
 	<script>
