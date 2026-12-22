@@ -8,9 +8,15 @@ project tests are run on the result with run_pharo_tests.sh.
   python3 trial2_text_edit.py sample --export refazz-llm-graph-algorithms.jsonl --out t2/tasks.jsonl --per-refactoring 4
   python3 trial2_text_edit.py run    --tasks t2/tasks.jsonl --repo ~/src/graph-algorithms --ref v1.2.7 \\
                                      --backend claude --model claude-opus-5-5 --out t2/runs-claude.jsonl
-  python3 trial2_text_edit.py score  --tasks t2/tasks.jsonl --runs t2/runs-claude.jsonl
+  python3 trial2_text_edit.py relabel --tasks t2/tasks.jsonl --export refazz-llm-graph-algorithms.jsonl \\
+                                     --out t2/engine-fullsuite.jsonl
+  python3 trial2_text_edit.py score  --tasks t2/tasks.jsonl --runs t2/runs-claude.jsonl \\
+                                     --relabel t2/engine-fullsuite.jsonl
 
-`run` needs PHARO_VM and PHARO_IMAGE set for run_pharo_tests.sh (see README.md).
+`relabel` replays the engine's recorded changes with replay_engine_changes.st and runs the same tests
+as run_pharo_tests.sh, because the engine's own outcome came from MuTalk's coverage-based test selection.
+
+`run` and `relabel` need PHARO_VM and PHARO_IMAGE set for run_pharo_tests.sh (see README.md).
 """
 
 import argparse
@@ -40,7 +46,8 @@ The refactoring engine would express it as:
 Rules:
 - Keep the program's behaviour unchanged, and update every place in the project that the
   refactoring affects (for example senders of a renamed method).
-- Edit files only. Do not run Pharo, do not add or remove tests, and do not commit.
+- Change files only: edit or create them, and delete a file with `git rm <path>`. Do not run
+  Pharo, do not add or remove tests, and do not commit.
 - If you think the refactoring cannot be done without changing behaviour, make no edits and say why.
 """
 
@@ -131,12 +138,13 @@ def cmd_run(args):
         checkout = work / t["id"]
         git(repo, "worktree", "add", "--detach", str(checkout), args.ref)
         try:
+            agent_args = [a.replace("{checkout}", str(checkout.resolve())) for a in args.agent_arg]
             answer = call_model(t["instruction"], args.backend, args.model, cwd=checkout,
-                                timeout=args.agent_timeout, extra_args=args.agent_arg)
+                                timeout=args.agent_timeout, extra_args=agent_args)
         except Exception as e:
             answer = {"text": "", "error": repr(e)}
-        git(checkout, "add", "--intent-to-add", "--all")
-        diff = git(checkout, "diff")
+        git(checkout, "add", "--all")
+        diff = git(checkout, "diff", "--cached")
         if diff.strip():
             tests = run_tests(checkout, args.test_timeout)
             outcome = tests["outcome"]
@@ -152,9 +160,73 @@ def cmd_run(args):
     shutil.rmtree(work, ignore_errors=True)
 
 
+def replay_engine(changes, image, vm, timeout):
+    """Replay the engine's recorded changes in a throwaway copy of image and run the tests there."""
+    image = Path(image).resolve()
+    with tempfile.TemporaryDirectory(prefix="refazz-replay-") as tmp:
+        tmp = Path(tmp)
+        shutil.copy(image, tmp / "r.image")
+        shutil.copy(image.with_suffix(".changes"), tmp / "r.changes")
+        for sources in image.parent.glob("*.sources"):
+            shutil.copy(sources, tmp)
+        (tmp / "changes.json").write_text(json.dumps(changes))
+        env = dict(os.environ, REPLAY_IN=str(tmp / "changes.json"),
+                   TEST_PACKAGES=os.environ.get("TEST_PACKAGES", "AI-Algorithms-Graph-Tests"))
+        proc = subprocess.run([vm, "--headless", str(tmp / "r.image"), "st", str(HERE / "replay_engine_changes.st")],
+                              capture_output=True, text=True, timeout=timeout, env=env)
+    result = None
+    for line in proc.stdout.splitlines():
+        if line.startswith("REFAZZ_APPLY_ERROR "):
+            return {"outcome": "did_not_complete", "apply_error": line[len("REFAZZ_APPLY_ERROR "):]}
+        if line.startswith("REFAZZ_RESULT "):
+            result = json.loads(line[len("REFAZZ_RESULT "):])
+    if result is None:
+        return {"outcome": "did_not_complete", "log": (proc.stdout + proc.stderr)[-4000:]}
+    result["outcome"] = "tests_failed" if result.get("failed", 0) + result.get("errors", 0) else "tests_passed"
+    return result
+
+
+def cmd_relabel(args):
+    vm = os.environ.get("PHARO_VM")
+    image = os.environ.get("PHARO_IMAGE")
+    if not (vm and image):
+        raise SystemExit("set PHARO_VM and PHARO_IMAGE (an image with the project at the same version loaded)")
+    tasks = read_jsonl(args.tasks)
+    ids = {t["id"] for t in tasks}
+    export = {r["id"]: r for r in read_jsonl(args.export) if r["id"] in ids}
+    done = set()
+    try:
+        done = {r["id"] for r in read_jsonl(args.out)}
+    except FileNotFoundError:
+        pass
+    baseline = replay_engine([], image, vm, args.test_timeout)
+    print(f"no changes: {baseline.get('outcome')} {baseline}")
+    if baseline["outcome"] != "tests_passed":
+        raise SystemExit("the image does not pass its tests without changes; fix that first")
+    for i, t in enumerate(tasks, 1):
+        if t["id"] in done:
+            continue
+        record = export[t["id"]]
+        if record["outcome"] == "did_not_complete" or not record.get("changes"):
+            result = {"outcome": "did_not_complete", "note": "the engine did not complete it"}
+        else:
+            result = replay_engine(record["changes"], image, vm, args.test_timeout)
+        append_jsonl(args.out, {"id": t["id"], "engine_outcome": t["engine_outcome"],
+                                "full_suite_outcome": result["outcome"], "tests": result})
+        print(f"[{i}/{len(tasks)}] {t['id']} {t['refactoring']}: engine {t['engine_outcome']}, "
+              f"full suite {result['outcome']}")
+
+
 def cmd_score(args):
     tasks = {t["id"]: t for t in read_jsonl(args.tasks)}
     runs = [r for r in read_jsonl(args.runs) if r["id"] in tasks]
+    if args.relabel:
+        relabel = {r["id"]: r["full_suite_outcome"] for r in read_jsonl(args.relabel)}
+        missing = [r["id"] for r in runs if r["id"] not in relabel]
+        if missing:
+            raise SystemExit(f"no full-suite engine outcome for {len(missing)} runs, e.g. {missing[0]}")
+        runs = [dict(r, engine_outcome=relabel[r["id"]]) for r in runs]
+        print("engine outcomes: replayed with the full test suite")
     table = Counter((r["engine_outcome"], r["agent_outcome"]) for r in runs)
     print(f"{len(runs)} runs\n")
     print(f"{'engine outcome':20} {'agent outcome':20} count")
@@ -174,6 +246,11 @@ def cmd_score(args):
     engine_green = sum(1 for r in runs if r["engine_outcome"] == "tests_passed")
     agent_green = sum(1 for r in runs if r["agent_outcome"] == "tests_passed")
     print(f"\nengine green on {engine_green}/{len(runs)}, agent green on {agent_green}/{len(runs)}")
+    print("\nwhere engine and agent differ:")
+    for r in sorted(runs, key=lambda r: (tasks[r["id"]]["refactoring"], r["id"])):
+        if r["engine_outcome"] != r["agent_outcome"]:
+            print(f"  {r['id']:24} {tasks[r['id']]['refactoring']:28} engine {r['engine_outcome']:17} "
+                  f"agent {r['agent_outcome']}")
 
 
 def main():
@@ -193,15 +270,22 @@ def main():
     r.add_argument("--model", required=True)
     r.add_argument("--out", required=True)
     r.add_argument("--agent-arg", action="append", default=[],
-                   help="extra CLI argument for the agent, repeatable, e.g. a permission flag")
+                   help="extra CLI argument for the agent, repeatable, e.g. a permission flag; "
+                        "{checkout} is replaced by the absolute path of the task's worktree")
     r.add_argument("--agent-timeout", type=int, default=900)
     r.add_argument("--test-timeout", type=int, default=1800)
     r.add_argument("--skip-sanity", action="store_true")
+    lb = sub.add_parser("relabel", help="replay the engine's changes and run the full test suite")
+    lb.add_argument("--tasks", required=True)
+    lb.add_argument("--export", required=True)
+    lb.add_argument("--out", required=True)
+    lb.add_argument("--test-timeout", type=int, default=1800)
     c = sub.add_parser("score")
     c.add_argument("--tasks", required=True)
     c.add_argument("--runs", required=True)
+    c.add_argument("--relabel", help="output of relabel, to judge the engine by the same tests as the agent")
     args = ap.parse_args()
-    {"sample": cmd_sample, "run": cmd_run, "score": cmd_score}[args.cmd](args)
+    {"sample": cmd_sample, "run": cmd_run, "relabel": cmd_relabel, "score": cmd_score}[args.cmd](args)
 
 
 if __name__ == "__main__":
