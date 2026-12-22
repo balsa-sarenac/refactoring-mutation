@@ -17,6 +17,9 @@ and the sources of the project's classes are compared with those at the start.
   python3 trial3_image_tools.py score --tasks t2/tasks.jsonl --relabel t2/engine-fullsuite.jsonl \\
                                       --runs text=t2/claude.jsonl fixed=t3/fixed.jsonl code=t3/code.jsonl
 
+For tasks from trial3_warned.py, which carry the engine's recorded changes, `run` also records whether the
+agent's result is the engine's change.
+
 `run` needs PHARO_VM and PHARO_IMAGE (a clean image with the project loaded, as for run_pharo_tests.sh).
 """
 
@@ -136,6 +139,52 @@ def source_diff(before, after):
     return "\n".join(lines)
 
 
+def method_selector(source):
+    header = source.replace("\r", "\n").lstrip().split("\n", 1)[0]
+    keywords = re.findall(r"(\w+:)\s*\w+", header)
+    if keywords:
+        return "".join(keywords)
+    binary = re.match(r"([-+*/\\~<>=@%|&?,]+)\s*\w+", header)
+    return binary.group(1) if binary else re.match(r"\w+", header).group(0)
+
+
+def engine_result(before, changes):
+    """The snapshot the engine's recorded changes would give, or None for a change kind it cannot replay."""
+    expected = dict(before)
+    for c in changes:
+        if c.get("kind") == "ReAddMethodChange":
+            cls = re.match(r"!(.+?) methodsFor:", c["description"]).group(1)
+            expected[f"{cls}>>{method_selector(c['new'])}"] = c["new"]
+        elif c.get("kind") == "ReRemoveMethodChange":
+            cls, selector = re.match(r"(.+?) removeSelector: #(\S+)", c["description"]).groups()
+            expected.pop(f"{cls}>>{selector}", None)
+        else:
+            return None
+    return expected
+
+
+def comparable(source):
+    """A method's source with its argument names numbered and its whitespace collapsed, so that the engine's
+    change and the agent's compare equal when only the name of a new argument differs."""
+    if source is None:
+        return None
+    text = " ".join(source.replace("\r", "\n").split())
+    header = source.replace("\r", "\n").lstrip().split("\n", 1)[0]
+    for n, name in enumerate(re.findall(r"(?:\w+:|[-+*/\\~<>=@%|&?,]+)\s*(\w+)", header), 1):
+        text = re.sub(rf"\b{re.escape(name)}\b", f"<arg{n}>", text)
+    return text
+
+
+def changed_methods(before, after):
+    keys = {k for k in set(before) | set(after) if ">>" in k and before.get(k) != after.get(k)}
+    return {k: after.get(k) for k in sorted(keys)}
+
+
+def same_change(changed, expected_changed):
+    return ({k: comparable(v) for k, v in changed.items()} ==
+            {k: comparable(v) for k, v in expected_changed.items()})
+
+
 def summarize_calls(calls, condition):
     counts = Counter(c["tool"] for c in calls)
     warned = forced = 0
@@ -208,12 +257,18 @@ def cmd_run(args):
             calls = read_jsonl(log_path) if log_path.exists() else []
             touched_tests = sorted({k.split(">>")[0] for k in re.findall(r"^[ab]/(\S+)", diff, re.M)
                                     if "Test" in k.split(">>")[0]})
-            append_jsonl(args.out, {
+            result = {
                 "id": t["id"], "condition": args.condition, "backend": "claude", "model": args.model,
                 "agent_outcome": outcome, "engine_outcome": t["engine_outcome"], "diff": diff, "tests": tests,
                 "touched_test_classes": touched_tests, "tool_calls": summarize_calls(calls, args.condition),
                 "answer": answer,
-            })
+            }
+            if t.get("engine_changes") is not None:
+                expected = engine_result(before, t["engine_changes"])
+                result["changed_methods"] = changed_methods(before, after)
+                result["matches_engine"] = None if expected is None else same_change(
+                    result["changed_methods"], changed_methods(before, expected))
+            append_jsonl(args.out, result)
             print(f"[{i}/{len(tasks)}] {t['id']} {t['refactoring']}: engine {t['engine_outcome']}, "
                   f"agent {outcome}, {len(calls)} tool calls", flush=True)
         finally:

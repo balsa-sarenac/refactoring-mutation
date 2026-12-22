@@ -11,6 +11,7 @@ have more warned attempts but 63 to 64% node coverage, so they are the natural s
 | 1, warning judge | Can an LLM tell which behaviour-preserving warnings are real? | EM4 attempts | Project tests after forced execution |
 | 2, text-edit baseline | Does a coding agent editing files break behaviour more often than the engine? | EM1 and EM2 attempts | Engine outcome from Refazz, agent outcome from the same tests |
 | 3, image tools | Does the agent do better in a live image, with fixed tools or with free code evaluation? | The trial 2 tasks | The same tests, run in the agent's image |
+| 3 on warned attempts | When does the agent override an engine warning, and is it right to? | EM4 attempts from the trial 1 sample | The trial 1 label, and the tests in the agent's image |
 
 ## 1. Export the attempts from Pharo
 
@@ -115,13 +116,45 @@ python3 trial3_image_tools.py score --tasks t2/tasks.jsonl --relabel t2/engine-f
 ```
 
 The trial 2 tasks are EM1 and EM2 attempts, which passed the engine's behaviour-preserving checks, so no
-warning comes up there. To study overrides, run trial 3 on EM4 attempts.
+warning comes up there. To study overrides, run trial 3 on EM4 attempts (next section).
 
 Existing Pharo MCP servers were not used:
 - Evref-BL/MCP, the closest fit, has evaluation and AST rewrites but no tool that applies an engine
   refactoring and returns its warnings.
 - mumez's PharoSmalltalkInteropServer has no refactoring tools.
 - Both would have to be loaded from GitHub into each image.
+
+## 5. Trial 3 on warned attempts
+
+The same conditions on EM4 attempts, where the engine raised a behaviour-preserving warning. The tasks come
+from the trial 1 sample, so each has the trial 1 label (full suite plus manual review) and the trial 1
+verdicts. `trial3_warned.py sample` picks them stratified by refactoring and label, and leaves out
+attempts whose engine change leaves every method as it was. Each task carries the engine's recorded
+changes, so `run` also records whether the agent's final change is the engine's, with argument names and
+whitespace ignored.
+
+```bash
+python3 trial3_warned.py sample --export refazz-llm-graph-algorithms.jsonl --judge-tasks t1/sample200.jsonl \
+    --relabel t1/sample200-fullsuite.jsonl --out t3w/tasks.jsonl --count 48
+python3 trial3_image_tools.py run --tasks t3w/tasks.jsonl --condition fixed-undo --model claude-opus-5-5 \
+    --out t3w/fixed-undo.jsonl --logs t3w/logs
+python3 trial3_warned.py score --tasks t3w/tasks.jsonl --runs fixed-undo=t3w/fixed-undo.jsonl code=t3w/code.jsonl \
+    --judges claude=t1/claude-sample200.jsonl agy=t1/agy-sample200.jsonl H-noop=t1/heuristics-sample200-H-noop.jsonl
+```
+
+`score` sorts each task by what the agent did:
+- `engine_change`: it applied the engine's change, so it overrode the warning;
+- `other_change`: it made a different change;
+- `declined`: it left the image unchanged.
+
+It then sets this against the label:
+- a bad override is the engine's change on an unsafe task;
+- a miss is a decline on a safe task;
+- a safe alternative is a different change that keeps the tests green on an unsafe task.
+
+It also counts the warnings the engine raised in the agent's run, the overrides, and the overrides the
+agent undid. Declines and engine changes are compared with the trial 1 verdicts as if the agent were a
+judge.
 
 ## Backends
 
