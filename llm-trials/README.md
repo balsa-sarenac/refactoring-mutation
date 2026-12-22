@@ -44,6 +44,28 @@ because the tests cover only part of the behaviour, so recall on "unsafe" is the
 
 `--limit 50` on `tasks` draws a random sample for a cheap first run. `run` resumes where it stopped.
 
+### Two label sets
+
+`score_relabel.py` scores answers against the label sets it is given:
+- the tests label (`full+manual`): the full suite plus the manual review;
+- the strict label (`strict`), which is also unsafe when the refactoring silently overrides an
+  inherited public method. That is, it gives a class a method with the selector of a public method the
+  class inherits, which no test notices when no test sends that selector to that class.
+
+`strict_labels.py` derives the strict set mechanically from the engine's recorded changes and the class
+hierarchy, which `inherited_overrides.st` reads in a clean image. `label` prints the tasks it relabels so
+they can be checked by hand.
+
+```bash
+python3 strict_labels.py prepare --export refazz-llm-graph-algorithms.jsonl --tasks t1/sample200.jsonl \
+    --out t1/overrides-in.json
+OVR_IN=t1/overrides-in.json OVR_OUT=t1/overrides-facts.json pharo --headless X.image st inherited_overrides.st
+python3 strict_labels.py label --export refazz-llm-graph-algorithms.jsonl --relabel t1/sample200-fullsuite.jsonl \
+    --facts t1/overrides-facts.json --out t1/sample200-strict.jsonl
+python3 score_relabel.py --tasks t1/sample200.jsonl --relabel t1/sample200-fullsuite.jsonl \
+    --strict t1/sample200-strict.jsonl --labels full+manual strict --answers claude=t1/claude-sample200.jsonl
+```
+
 ## 3. Trial 2, text-edit baseline
 
 Set up once:
@@ -155,6 +177,11 @@ It then sets this against the label:
 It also counts the warnings the engine raised in the agent's run, the overrides, and the overrides the
 agent undid. Declines and engine changes are compared with the trial 1 verdicts as if the agent were a
 judge.
+
+`--labels strict --strict t1/sample200-strict.jsonl` scores against the strict label set instead. A change
+the agent made another way can also silently override an inherited method. To judge such changes by the
+same rule, run `strict_labels.py prepare --runs ...`, then `inherited_overrides.st`, then
+`strict_labels.py agent`, and pass its output with `--agent-overrides`.
 
 ## Backends
 

@@ -16,6 +16,10 @@ change; `score` compares the agent's action with the label and the judges.
   python3 trial3_warned.py score --tasks t3w/tasks.jsonl --runs fixed-undo=t3w/fixed-undo.jsonl code=t3w/code.jsonl \\
                                  --judges claude=t1/claude-sample200.jsonl agy=t1/agy-sample200.jsonl \\
                                  H-noop=t1/heuristics-sample200-H-noop.jsonl
+
+`score --labels strict --strict t1/sample200-strict.jsonl` scores against the strict label set of
+strict_labels.py instead of the tests label the tasks carry; with --agent-overrides, a change the agent
+made another way that itself silently overrides an inherited method counts as such.
 """
 
 import argparse
@@ -25,6 +29,7 @@ import re
 from collections import Counter, defaultdict
 
 from common import read_jsonl, short_name, write_jsonl
+from strict_labels import strict_labels
 from trial2_text_edit import INSTRUCTION, detail_for
 
 ACTIONS = ["engine_change", "other_change", "declined", "noop_task"]
@@ -118,6 +123,8 @@ def warned_and_overrode(run):
 
 def verdict(task, run):
     action, outcome, label = action_of(task, run), run["agent_outcome"], task["label"]
+    if action == "other_change" and run.get("silent_overrides"):
+        return "overrode silently another way"
     if action == "noop_task":
         return "no-op task"
     if action == "engine_change":
@@ -131,10 +138,24 @@ def verdict(task, run):
 
 def cmd_score(args):
     tasks = {t["id"]: t for t in read_jsonl(args.tasks)}
+    if args.labels == "strict":
+        if not args.strict:
+            raise SystemExit("--labels strict needs --strict")
+        strict = strict_labels(args.strict)
+        for i, t in tasks.items():
+            t["label"] = strict.get(i, t["label"])
+    print(f"labels: {args.labels}")
+    agent_overrides = {}
+    if args.agent_overrides:
+        if args.labels != "strict":
+            raise SystemExit("--agent-overrides goes with --labels strict")
+        agent_overrides = json.load(open(args.agent_overrides))
     runs = {}
     for spec in args.runs:
         name, path = spec.split("=", 1)
         runs[name] = {r["id"]: r for r in read_jsonl(path) if r["id"] in tasks}
+        for i, r in runs[name].items():
+            r["silent_overrides"] = agent_overrides.get(f"{name}/{i}")
     judges = {}
     for spec in args.judges or []:
         name, path = spec.split("=", 1)
@@ -182,7 +203,8 @@ def cmd_score(args):
         t = tasks[i]
         row = [verdict(t, runs[n][i]) for n in runs]
         jv = [judges[j].get(i, "?") for j in judges]
-        if len(set(row)) > 1 or any(v != t["label"] for v in jv) or any(r in ("bad override", "missed", "broke it another way")
+        if len(set(row)) > 1 or any(v != t["label"] for v in jv) or any(r in ("bad override", "missed", "broke it another way",
+                                                                                 "overrode silently another way")
                                                                      for r in row):
             print(f"  {i:24} {t['refactoring']:26} {t['label']:7} " +
                   "  ".join(f"{n}: {v} ({runs[n][i]['agent_outcome']})" for n, v in zip(runs, row)) +
@@ -205,6 +227,11 @@ def main():
     c.add_argument("--tasks", required=True)
     c.add_argument("--runs", nargs="+", required=True, help="name=path of trial3_image_tools.py run output")
     c.add_argument("--judges", nargs="*", help="name=path of trial 1 answers or heuristic verdicts")
+    c.add_argument("--labels", choices=["tests", "strict"], default="tests",
+                   help="tests: the full+manual label the tasks carry; strict: the strict_labels.py label")
+    c.add_argument("--strict", help="a strict_labels.py label file, for --labels strict")
+    c.add_argument("--agent-overrides", help="strict_labels.py agent output: agent changes that silently override "
+                                             "an inherited method count as such under --labels strict")
     args = ap.parse_args()
     {"sample": cmd_sample, "score": cmd_score}[args.cmd](args)
 
