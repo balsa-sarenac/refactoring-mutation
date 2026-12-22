@@ -4,6 +4,7 @@ Two conditions:
   fixed  condition B: browse classes and methods, find senders and implementors, run the tests, and apply
          one refactoring by name and arguments with the engine (its applicability errors and behaviour
          warnings come back, and force applies anyway). No free evaluation.
+  fixed-undo  condition B with undo_last_refactoring, which reverts the last applied refactoring.
   code   condition C: evaluate any Smalltalk code in the image, and run the tests.
 
 Each task gets a fresh copy of a clean image with the project loaded, started headless inside bubblewrap
@@ -57,6 +58,8 @@ Rules:
 
 CONDITION_RULES = {
     "fixed": "- The only tool that changes the image is apply_refactoring, and its changes cannot be undone.\n",
+    "fixed-undo": ("- The only tool that changes the image is apply_refactoring, and undo_last_refactoring "
+                   "reverts\n  its last change.\n"),
     "code": ("- The eval tool runs any Smalltalk code. The refactoring engine (RB* and Re* classes) is loaded, "
              "and you\n  may use it or change the code in any other way.\n"),
 }
@@ -146,7 +149,7 @@ def summarize_calls(calls, condition):
     signalled = sum(len(e.get("refactoring_warnings_signalled") or []) for e in evals)
     handled = sum(e.get("refactoring_warnings_handled_by_code") or 0 for e in evals)
     summary = {"counts": dict(counts), "total": len(calls)}
-    if condition == "fixed":
+    if condition.startswith("fixed"):
         summary.update(warned_applies=warned, overrode_warning=forced > 0)
     else:
         summary.update(warnings_signalled=signalled, warnings_handled_by_code=handled, overrode_warning=handled > 0,
@@ -277,7 +280,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--tasks", required=True, help="a trial 2 tasks file")
-    r.add_argument("--condition", choices=["fixed", "code"], required=True)
+    r.add_argument("--condition", choices=["fixed", "fixed-undo", "code"], required=True)
     r.add_argument("--model", required=True)
     r.add_argument("--out", required=True)
     r.add_argument("--logs", required=True, help="folder for the per-task tool call logs")

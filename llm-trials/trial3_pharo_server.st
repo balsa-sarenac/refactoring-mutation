@@ -1,7 +1,7 @@
 "Trial 3: a small tool server inside a headless Pharo image, for trial3_mcp_proxy.py.
 Listens on 127.0.0.1:$TOOL_PORT. POST /call with JSON {tool, args} answers JSON {ok, result} or {ok: false, error}.
 Tools for condition B (fixed tools): list_classes, get_class, get_method, senders_of, implementors_of,
-run_tests, apply_refactoring. Condition C (code mode) uses eval and run_tests. The driver also uses
+run_tests, apply_refactoring, and for B with undo also undo_last_refactoring. Condition C (code mode) uses eval and run_tests. The driver also uses
 snapshot (sources of the project's classes and methods) and quit.
 $PROJECT_PREFIX selects the project packages by name prefix and $TEST_PACKAGES (space separated) the tests.
 Run: TOOL_PORT=... pharo --headless X.image st trial3_pharo_server.st"
@@ -187,6 +187,12 @@ tools
 			at: 'failing_tests' put: ((result failures asArray , result errors asArray) collect: [ :t | t printString ]);
 			yourself ];
 	at: 'apply_refactoring' put: apply;
+	at: 'undo_last_refactoring' put: [ :a |
+		| manager |
+		manager := RBRefactoryChangeManager instance.
+		manager hasUndoableOperations ifFalse: [ Error signal: 'there is no refactoring to undo' ].
+		manager undoOperation.
+		Dictionary new at: 'undone' put: true; at: 'more_to_undo' put: manager hasUndoableOperations; yourself ];
 	at: 'eval' put: [ :a |
 		| value stopped signalled |
 		(Smalltalk globals at: #RefazzSignalledWarnings) removeAll.

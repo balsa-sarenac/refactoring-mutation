@@ -90,6 +90,8 @@ files. There are two conditions:
   `apply_refactoring` by name and arguments. The engine's applicability errors and behaviour-preserving
   warnings come back. `force: true` applies the refactoring despite the warnings. There is no free
   evaluation and no undo.
+- `fixed-undo` (B+undo): the same, plus `undo_last_refactoring`, which reverts the last applied refactoring
+  through the engine's change manager.
 - `code` (C): `eval` runs any Smalltalk code in the image, and `run_tests` runs the tests. The agent may
   script the engine or change the code directly.
 
@@ -109,8 +111,11 @@ python3 trial3_image_tools.py run --tasks t2/tasks.jsonl --condition fixed --mod
 python3 trial3_image_tools.py run --tasks t2/tasks.jsonl --condition code --model claude-opus-5-5 \
     --out t3/code.jsonl --logs t3/logs
 python3 trial3_image_tools.py score --tasks t2/tasks.jsonl --relabel t2/engine-fullsuite.jsonl \
-    --runs text=t2/claude.jsonl fixed=t3/fixed.jsonl code=t3/code.jsonl
+    --runs text=t2/claude.jsonl fixed=t3/fixed.jsonl fixed-undo=t3/fixed-undo.jsonl code=t3/code.jsonl
 ```
+
+The trial 2 tasks are EM1 and EM2 attempts, which passed the engine's behaviour-preserving checks, so no
+warning comes up there. To study overrides, run trial 3 on EM4 attempts.
 
 Existing Pharo MCP servers were not used:
 - Evref-BL/MCP, the closest fit, has evaluation and AST rewrites but no tool that applies an engine

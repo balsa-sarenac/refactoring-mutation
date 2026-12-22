@@ -2,7 +2,8 @@
 
 Environment:
   PHARO_TOOL_URL  the image's tool server, e.g. http://127.0.0.1:8761/call
-  TOOLSET         fixed (condition B: browse, senders, implementors, tests, apply a refactoring)
+  TOOLSET         fixed (condition B: browse, senders, implementors, tests, apply a refactoring),
+                  fixed-undo (the same and undo_last_refactoring)
                   or code (condition C: evaluate Smalltalk code, tests)
   TOOL_LOG        a JSONL file that gets one line per tool call
 """
@@ -71,6 +72,23 @@ FIXED_TOOLS = [
      }, "required": ["refactoring", "class"]}},
 ]
 
+UNDO_TOOL = {
+    "name": "undo_last_refactoring",
+    "description": "Undo the last refactoring that apply_refactoring applied, restoring the code as it was. "
+                   "Call it again to undo earlier ones.",
+    "inputSchema": NO_ARGS,
+}
+
+
+def tools_for(toolset):
+    if toolset == "code":
+        return CODE_TOOLS
+    if toolset == "fixed-undo":
+        return [dict(t, description=t["description"].replace(
+            "There is no undo.", "undo_last_refactoring reverts it.")) for t in FIXED_TOOLS] + [UNDO_TOOL]
+    return FIXED_TOOLS
+
+
 CODE_TOOLS = [
     {"name": "eval",
      "description": ("Evaluate Smalltalk code in the Pharo image (as a doit) and return the printString of its "
@@ -128,7 +146,7 @@ def handle(message, tools):
 
 
 def main():
-    tools = CODE_TOOLS if os.environ.get("TOOLSET") == "code" else FIXED_TOOLS
+    tools = tools_for(os.environ.get("TOOLSET"))
     for line in sys.stdin:
         line = line.strip()
         if not line:
