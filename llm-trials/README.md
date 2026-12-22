@@ -1,6 +1,6 @@
 # LLM trials on Refazz data
 
-These two pilot trials reuse Refazz attempts as tasks whose outcome is already known. The pilot project is
+These trials reuse Refazz attempts as tasks whose outcome is already known. The pilot project is
 graph algorithms (`pharo-ai/graph-algorithms` v1.2.7). It has the highest node coverage of the five Refazz
 projects (85%), which makes a passing test run the most trustworthy label. Its EM4 runs hold 533 forced
 attempts past a warning: 187 broke the tests, 344 passed and 2 did not complete. Microdown and Artefact
@@ -10,6 +10,7 @@ have more warned attempts but 63 to 64% node coverage, so they are the natural s
 | --- | --- | --- | --- |
 | 1, warning judge | Can an LLM tell which behaviour-preserving warnings are real? | EM4 attempts | Project tests after forced execution |
 | 2, text-edit baseline | Does a coding agent editing files break behaviour more often than the engine? | EM1 and EM2 attempts | Engine outcome from Refazz, agent outcome from the same tests |
+| 3, image tools | Does the agent do better in a live image, with fixed tools or with free code evaluation? | The trial 2 tasks | The same tests, run in the agent's image |
 
 ## 1. Export the attempts from Pharo
 
@@ -79,6 +80,43 @@ shell commands. Antigravity (`agy`) in print mode cannot approve shell commands,
 the first one it tries, so use `--dangerously-skip-permissions` or an allow list in `--settings`. Check
 the flags with `claude --help`, `gemini --help` or `agy --help` first. The recorded diff is taken after
 `git add --all`, so it includes the files the agent created and deleted.
+
+## 4. Trial 3, agent in the image
+
+The trial 2 tasks again, but the agent works in a live Pharo image through MCP tools instead of editing
+files. There are two conditions:
+
+- `fixed` (B): browse classes and methods, find senders and implementors, run the tests, and
+  `apply_refactoring` by name and arguments. The engine's applicability errors and behaviour-preserving
+  warnings come back. `force: true` applies the refactoring despite the warnings. There is no free
+  evaluation and no undo.
+- `code` (C): `eval` runs any Smalltalk code in the image, and `run_tests` runs the tests. The agent may
+  script the engine or change the code directly.
+
+Each task gets a fresh copy of `PHARO_IMAGE` with `trial3_pharo_server.st`, a small tool server on
+127.0.0.1. The image runs headless under bubblewrap, so only the task's own folder is writable. The agent is
+Claude Code with only these tools, through `trial3_mcp_proxy.py`. Afterwards the tests run in that image,
+and the sources of the project's classes are diffed against those at the start. Every tool call is logged,
+along with whether the agent overrode a warning:
+- in `fixed`, a forced `apply_refactoring`;
+- in `code`, a refactoring warning that the agent's own code handled. The server records every
+  `RBRefactoringWarning` that is signalled.
+
+```bash
+export PHARO_VM=~/Pharo/vms/150-x64/pharo PHARO_IMAGE=t2/pharo15-ga127.image
+python3 trial3_image_tools.py run --tasks t2/tasks.jsonl --condition fixed --model claude-opus-5-5 \
+    --out t3/fixed.jsonl --logs t3/logs
+python3 trial3_image_tools.py run --tasks t2/tasks.jsonl --condition code --model claude-opus-5-5 \
+    --out t3/code.jsonl --logs t3/logs
+python3 trial3_image_tools.py score --tasks t2/tasks.jsonl --relabel t2/engine-fullsuite.jsonl \
+    --runs text=t2/claude.jsonl fixed=t3/fixed.jsonl code=t3/code.jsonl
+```
+
+Existing Pharo MCP servers were not used:
+- Evref-BL/MCP, the closest fit, has evaluation and AST rewrites but no tool that applies an engine
+  refactoring and returns its warnings.
+- mumez's PharoSmalltalkInteropServer has no refactoring tools.
+- Both would have to be loaded from GitHub into each image.
 
 ## Backends
 
