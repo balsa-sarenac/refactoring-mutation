@@ -29,6 +29,7 @@ RenameMethodMutationOperator >> createRefactoringWith: aMutation [
 		               in: aMutation data methodNode methodClass name
 		               to: name
 		               permutation: permutations.
+	(aMutation strategy argumentRenamesFor: aMutation) ifNotEmpty: [ :renames | refactoring renameMap: renames ].
 	^ refactoring
 ]
 
