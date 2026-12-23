@@ -175,7 +175,7 @@ RefazzLLMTaskExporter >> describeCondition: aCondition [
 { #category : 'describing' }
 RefazzLLMTaskExporter >> describeConditions: aCollection [
 
-	aCollection ifNil: [ ^ #(  ) ].
+	aCollection ifNil: [ ^ Array new ].
 	^ (aCollection collect: [ :each | self describeCondition: each ]) asArray
 ]
 
