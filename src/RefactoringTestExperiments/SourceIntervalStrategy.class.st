@@ -13,6 +13,14 @@ SourceIntervalStrategy class >> invalidIntervals [
 ]
 
 { #category : 'as yet unclassified' }
+SourceIntervalStrategy class >> invalidExtractIntervals [
+
+	^ self invalidIntervals , {
+		ExistingSelectorExtractionStrategy inClass.
+		ExistingSelectorExtractionStrategy inSuperclass }
+]
+
+{ #category : 'as yet unclassified' }
 SourceIntervalStrategy class >> validIntervals [
 
 	^ self subclasses select: [ :each | each isValidInput ] thenCollect: [ :each | each new ]
@@ -46,4 +54,11 @@ SourceIntervalStrategy >> key [
 SourceIntervalStrategy >> tempNameFor: aMutant [
 
 	^ #foo , aMutant data name
+]
+
+{ #category : 'running' }
+SourceIntervalStrategy >> newSelectorFor: aMutant arguments: aCollection [
+
+	aCollection ifEmpty: [ ^ #foo ].
+	^ #foo , ('' join: (aCollection collect: [ :e | '_:' ]))
 ]

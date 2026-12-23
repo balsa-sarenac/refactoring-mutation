@@ -14,7 +14,11 @@ MethodNameStrategy class >> invalidAddArgMethodNames [
 		SuperClassAdditionalArgMethodNameStrategy new.
 		SwapMethodArgumentsStrategy new.
 		UniqueMethodNameStrategy new.
-	 }
+		HookMethodNameStrategy withAdditionalArgument.
+		UnimplementedSentSelectorStrategy withAdditionalArgument.
+		PolymorphicSelectorStrategy withAdditionalArgument.
+		DoesNotUnderstandSelectorStrategy withAdditionalArgument.
+	 } , InitializerArgumentStrategy invalidInitializers
 ]
 
 { #category : 'as yet unclassified' }
@@ -26,6 +30,12 @@ MethodNameStrategy class >> invalidRenameMethodNames [
 		SameNameStrategy new.
 		SuperClassMethodNameStrategy new.
 		SwapMethodArgumentsStrategy new.
+		HookMethodNameStrategy new.
+		UnimplementedSentSelectorStrategy new.
+		PolymorphicSelectorStrategy new.
+		DoesNotUnderstandSelectorStrategy new.
+		ArgumentRenamingMethodNameStrategy toInstanceVariable.
+		ArgumentRenamingMethodNameStrategy toTemporary.
 	}
 ]
 
@@ -38,7 +48,7 @@ MethodNameStrategy class >> validAddArgMethodNames [
 { #category : 'as yet unclassified' }
 MethodNameStrategy class >> validRenameMethodNames [
 
-	^ { UniqueMethodNameStrategy new }
+	^ { UniqueMethodNameStrategy new . ArgumentRenamingMethodNameStrategy new }
 ]
 
 { #category : 'applying' }
@@ -59,4 +69,16 @@ MethodNameStrategy >> permutationsFor: aMutant [
 	| keywords |
 	keywords := aMutant data selector count: [ :c | c = $: ].
 	^ 1 to: keywords
+]
+
+{ #category : 'running' }
+MethodNameStrategy >> argumentRenamesFor: aMutant [
+
+	^ #(  )
+]
+
+{ #category : 'running' }
+MethodNameStrategy >> newArgumentsFor: aMutant [
+
+	^ { RBArgumentName name: 'aFoo' value: 'nil' }
 ]

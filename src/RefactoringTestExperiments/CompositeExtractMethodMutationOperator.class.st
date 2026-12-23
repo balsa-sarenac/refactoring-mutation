@@ -16,12 +16,12 @@ CompositeExtractMethodMutationOperator >> createRefactoringWith: aMutation [
 		               model: model
 		               extractInterval: interval
 		               from: aMutation originalMethod selector
-		               to: #foo
+		               to: (aMutation strategy newSelectorFor: aMutation arguments: #(  ))
 		               in: aMutation originalMethod methodClass name.
 	[ refactoring prepareForExecution ] on: Error do: [ ^ nil ]. "we need to prepare so we can set new name with correct arrity"
 	refactoring arguments ifNil: [ ^ nil ]. "if we don't have subtree, we don't have arguments"
 	refactoring newSelector:
-		#foo , ('' join: (refactoring arguments collect: [ :e | '_:' ])).
+		(aMutation strategy newSelectorFor: aMutation arguments: refactoring arguments).
 	^ refactoring
 ]
 

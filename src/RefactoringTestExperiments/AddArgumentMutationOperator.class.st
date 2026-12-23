@@ -32,7 +32,7 @@ AddArgumentMutationOperator >> createRefactoringWith: aMutation [
 		  in: aMutation data compiledMethod origin
 		  newSelector: selector
 		  permutation: permutations
-		  newArgs: { RBArgumentName name: 'aFoo' value: 'nil' }.
+		  newArgs: (aMutation strategy newArgumentsFor: aMutation)
 ]
 
 { #category : 'printing' }

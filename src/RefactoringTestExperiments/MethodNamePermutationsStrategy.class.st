@@ -55,3 +55,15 @@ MethodNamePermutationsStrategy >> noPermutationsFor: aNode [
 	keywords := aNode selector count: [ :c | c = $: ].
 	^ 1 to: keywords
 ]
+
+{ #category : 'running' }
+MethodNamePermutationsStrategy >> argumentRenamesFor: aMutant [
+
+	^ #(  )
+]
+
+{ #category : 'running' }
+MethodNamePermutationsStrategy >> newArgumentsFor: aMutant [
+
+	^ { RBArgumentName name: 'aFoo' value: 'nil' }
+]
