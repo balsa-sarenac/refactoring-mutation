@@ -26,11 +26,14 @@ EXCLUDE_ST="$(printf "'%s' " ${EXCLUDE_TESTS:-})"
 # Tonel needs the source folder named in .project, as the github:// URL in the Refazz scripts reads it
 SRC_DIR="$(sed -n "s/.*'srcDirectory' *: *'\([^']*\)'.*/\1/p" "$CHECKOUT/.project" 2>/dev/null || true)"
 REPO_DIR="$CHECKOUT${SRC_DIR:+/$SRC_DIR}"
+# FileTree repositories carry a .filetree file in their source folder; the rest are Tonel
+SCHEME=tonel
+[ -f "$REPO_DIR/.filetree" ] && SCHEME=filetree
 cat > "$WORK/run.st" <<EOF
 | suite result json |
 [ EpMonitor disableDuring: [
 	[ Metacello new
-		repository: 'tonel://${REPO_DIR}';
+		repository: '${SCHEME}://${REPO_DIR}';
 		baseline: '${BASELINE}';
 		onConflict: [ :e | e useIncoming ];
 		onUpgrade: [ :e | e useIncoming ];

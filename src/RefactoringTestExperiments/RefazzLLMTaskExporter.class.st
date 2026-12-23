@@ -90,6 +90,17 @@ RefazzLLMTaskExporter class >> exportGraphAlgorithmsWithFullSuite [
 ]
 
 { #category : 'exporting' }
+RefazzLLMTaskExporter class >> exportSoup [
+
+	<script>
+	^ self
+		  exportWith: SoupRefactoringMutationTestingScripts
+		  project: 'soup'
+		  runs: self allRuns
+		  modes: self defaultModes
+]
+
+{ #category : 'exporting' }
 RefazzLLMTaskExporter class >> exportWith: aScriptsClass project: aName runs: runSelectors modes: modeNames [
 
 	^ self

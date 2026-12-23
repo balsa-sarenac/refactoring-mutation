@@ -222,6 +222,28 @@ python3 trial3_image_tools.py run --tasks t2a/tasks.jsonl --condition code --bac
     --model gemini-4-neon-high --out t3g/code.jsonl --logs t3g/logs
 ```
 
+## 7. A third project: Soup
+
+Soup (`pharo-contributions/Soup` at commit 15b2d11, the version the Refazz scripts load) is stored in FileTree
+format. `run_pharo_tests.sh` loads a checkout with `filetree://` when its source folder holds a `.filetree`
+file, and `trial2_text_edit.py` then describes that layout to the agent. All 81 tests pass on Pharo 15, so
+`EXCLUDE_TESTS` stays empty:
+
+```bash
+export TEST_PACKAGES=Soup-Tests-Core BASELINE=Soup PROJECT_PREFIX=Soup-
+```
+
+Notes for the export (`RefazzLLMTaskExporter exportSoup`):
+- `runAddArgument` needs the compatibility branch's version, which adds `TStyledElement` to the class
+  environment only when it exists.
+- `SoupParserParameters class>>forHtml` caches its result in a class variable. In the export's single image a
+  mutant can leave that cache behind for the next one, so some recorded `tests_failed` outcomes are wrong:
+  replayed in a fresh image, 18 of 24 sampled EM1 Rename Method failures pass. The trial labels come from
+  replays in a fresh image (`trial1_relabel.py`, `trial2_text_edit.py relabel`) and are not affected.
+
+The agent runners stop when the CLI answers with its usage-limit message, instead of recording it as a
+declined task; rerunning the same command resumes after the tasks already done.
+
 ## Backends
 
 | Backend | Uses | Good for |

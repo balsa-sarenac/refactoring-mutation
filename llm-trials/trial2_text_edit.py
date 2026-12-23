@@ -113,9 +113,16 @@ def run_tests(checkout, timeout):
     return result
 
 
+TONEL_LAYOUT = "stored in Tonel format\n(one .class.st file per class under src/)"
+FILETREE_LAYOUT = ("stored in FileTree format\n(one folder per class under src/<package>.package/, with one .st file "
+                   "per method in its instance/ and class/ folders)")
+
+
 def cmd_run(args):
     tasks = read_jsonl(args.tasks)
     repo = Path(args.repo).expanduser().resolve()
+    if list(repo.glob("*/.filetree")):
+        tasks = [dict(t, instruction=t["instruction"].replace(TONEL_LAYOUT, FILETREE_LAYOUT)) for t in tasks]
     done = set()
     try:
         done = {r["id"] for r in read_jsonl(args.out)}

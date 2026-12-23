@@ -1,6 +1,7 @@
 """Shared helpers for the Refazz LLM trials: reading exported attempts and calling models."""
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -47,6 +48,14 @@ def short_name(refactoring_class):
     return " ".join(words)
 
 
+class UsageLimitReached(SystemExit):
+    """The CLI answered with its usage-limit message instead of doing the task. A SystemExit, so the
+    runners' `except Exception` does not record it as an answer: the run stops and resumes later."""
+
+
+USAGE_LIMIT = re.compile(r"You've hit your .{0,40}limit|out of usage credits")
+
+
 def call_model(prompt, backend, model, cwd=None, timeout=900, extra_args=None):
     """Run one prompt and return a dict with the text answer and what the backend reported.
 
@@ -80,6 +89,8 @@ def call_model(prompt, backend, model, cwd=None, timeout=900, extra_args=None):
             text = parsed.get("result") or parsed.get("response") or ""
         else:
             text = raw
+        if USAGE_LIMIT.search(text or ""):
+            raise UsageLimitReached(text.strip()[:200])
         reported = None
         if isinstance(parsed, dict):
             reported = parsed.get("model") or list((parsed.get("modelUsage") or {}).keys()) or None
