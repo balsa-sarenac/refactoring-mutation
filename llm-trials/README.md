@@ -244,6 +244,31 @@ Notes for the export (`RefazzLLMTaskExporter exportSoup`):
 The agent runners stop when the CLI answers with its usage-limit message, instead of recording it as a
 declined task; rerunning the same command resumes after the tasks already done.
 
+## 8. What the runs leave underexercised
+
+Three scripts measure, in a copy of a project's export image, which parts of the engine the Refazz inputs reach.
+None of them runs tests or an LLM. Each reads its settings from environment variables and writes one file:
+
+| Script | Writes | Settings |
+| --- | --- | --- |
+| `precondition_census.st` | one JSON line per generated input: prepare result, and pass/fail/error for each leaf of the applicability and breaking-change conditions | `CENSUS_SCRIPTS` (scripts class), `CENSUS_RUNS`, `CENSUS_CAP` (inputs per operator and run, default 3000), `CENSUS_OUT`, `CENSUS_PATCH_DIR` |
+| `engine_coverage.st` | covered engine methods and the unreached branches of covered methods, per run method | `COV_SCRIPTS`, `COV_RUNS`, `COV_PER_OPERATOR` (default 60), `COV_OUT`, `COV_PATCH_DIR` |
+| `feature_census.st` | one row per method with its language features (class side, pragma, cascade, non-local return, `thisContext`, reflective sends, class variables, extensions, overrides, implementors) plus package totals | `FEAT_PACKAGES`, `FEAT_TEST_PACKAGES`, `FEAT_OUT` |
+
+`*_PATCH_DIR` is the folder of Pharo 15 method patches the export used (`nodesOf`, `mutationsFor:with:`,
+`runAddArgument`). For example, for the graph project:
+
+```bash
+CENSUS_SCRIPTS=RefactoringMutationTestingScriptsGraphAlgorithms CENSUS_CAP=20000 CENSUS_OUT=$PWD/census.jsonl CENSUS_PATCH_DIR=$PATCHES pharo --headless c.image st precondition_census.st
+```
+
+`underexercised.py` joins the three outputs with the exports and prints markdown tables: the condition hit
+matrix, strategy yield, feature coverage and unreached engine branches.
+
+```bash
+python3 underexercised.py --project graph=work/graph --export graph=refazz-llm-graph-algorithms.jsonl --project art=work/art --export art=refazz-llm-artefact.jsonl
+```
+
 ## Backends
 
 | Backend | Uses | Good for |
