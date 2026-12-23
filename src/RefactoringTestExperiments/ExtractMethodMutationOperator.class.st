@@ -13,7 +13,7 @@ ExtractMethodMutationOperator >> applyMutation: aMutation [
 	aMutation refactoring prepareForExecution.
 	aMutation refactoring options at: #methodName put: [ :aMethodName :ref |
 		aMethodName
-			selector: #foo , ('' join: (aMutation refactoring parameters collect: [ :e | '_:' ]));
+			selector: (aMutation strategy newSelectorFor: aMutation arguments: aMutation refactoring parameters);
 			yourself ].
 	aMutation shouldCheckApplicability ifTrue: [
 			failing := aMutation refactoring failedApplicabilityPreconditions.
@@ -41,8 +41,9 @@ ExtractMethodMutationOperator >> createRefactoringWith: aMutant [
 	options := refactoring options copy.
 	options at: #methodName put: [ :aMethodName :ref |
 		aMethodName
-			selector: #foo;
+			selector: (aMutant strategy newSelectorFor: aMutant arguments: #(  ));
 			yourself ].
+	options at: #alreadyDefined put: [ :ref :aClass :aSelector | true ].
 	options at: #extractAssignment put: [ :a :b | true ].
 	refactoring options: options.
 	^ refactoring

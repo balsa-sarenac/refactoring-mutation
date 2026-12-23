@@ -223,7 +223,7 @@ RefactoringMutationTestingScripts class >> runCompositeExtractMethod [
 		                    classesToMutate , testClasses.
 
 	validInput := SourceIntervalStrategy validIntervals.
-	invalidInput := SourceIntervalStrategy invalidIntervals.
+	invalidInput := SourceIntervalStrategy invalidExtractIntervals.
 	
 	validOperator := self operator: CompositeExtractMethodMutationOperator inputs: validInput on: classEnvironment.
 	logger nextPutAll: 'Composite Extract Method Refactoring,'.
@@ -290,7 +290,7 @@ RefactoringMutationTestingScripts class >> runExtractMethod [
 		                    classesToMutate , testClasses.
 
 	validInput := SourceIntervalStrategy validIntervals.
-	invalidInput := SourceIntervalStrategy invalidIntervals.
+	invalidInput := SourceIntervalStrategy invalidExtractIntervals.
 	
 	validOperator := self operator: ExtractMethodMutationOperator inputs: validInput on: classEnvironment.
 	logger nextPutAll: 'Extract Method Refactoring,'.
