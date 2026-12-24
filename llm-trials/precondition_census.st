@@ -43,7 +43,7 @@ evalLeaf := [ :cond |
 census := [ :scripts :operators :label :stream |
 	| methods |
 	methods := (MTAnalysis new
-		classesToMutate: scripts classesToMutate;
+		classesToMutate: ((scripts respondsTo: #sampledClasses) ifTrue: [ scripts sampledClasses ] ifFalse: [ scripts classesToMutate ]);
 		testClasses: #();
 		operators: operators;
 		yourself) methodsToMutate.
@@ -89,7 +89,7 @@ census := [ :scripts :operators :label :stream |
 			stream nextPutAll: (STONJSON toString: rec); lf ].
 		stream flush ] ].
 
-RefactoringMutationTestingScripts class compile: 'calculateRefactoringCoverageFor: refactoringsList using: operators
+scriptsClass class compile: 'calculateRefactoringCoverageFor: refactoringsList using: operators
 	| label |
 	label := self currentLabel.
 	Stdio stdout nextPutAll: ''LABEL '' , label; lf; flush.

@@ -269,6 +269,39 @@ matrix, strategy yield, feature coverage and unreached engine branches.
 python3 underexercised.py --project graph=work/graph --export graph=refazz-llm-graph-algorithms.jsonl --project art=work/art --export art=refazz-llm-artefact.jsonl
 ```
 
+## 9. Packages in the image: XML-Parser and Microdown
+
+XML-Parser (167 classes) and Microdown (63) ship in the Pharo 15 image, so they need no loading. They are too
+large to mutate whole on an 8-core, 14 GB machine: an Inline Method or Composite Extract export over 30
+XML-Parser classes already went past 4 GB. `sampled_project.st` defines a scripts class that mutates a
+sample of a package's classes, classes with class variables or shared pools first. The refactoring
+environment still covers the whole package, so a rename updates senders outside the sample.
+`precondition_census.st` and `engine_coverage.st` use the sample when the scripts class has one.
+
+| Script | Does | Environment |
+| --- | --- | --- |
+| `sampled_project.st` | creates the scripts class, with `sampledClasses` and an empty `reload` | `SAMPLE_SCRIPTS`, `SAMPLE_PACKAGES`, `SAMPLE_TEST_PACKAGES`, `SAMPLE_MAX_CLASSES` (default 30) |
+| `replay_failures.py` | replays up to `--cap` attempts per strategy and mode whose tests failed, each in a fresh image copy | `TEST_PACKAGES` |
+| `replay_summary.py` | per-strategy table: attempts per mode, failures in the export, failures that remain in a fresh image | |
+
+Run `sampled_project.st` in the same image before the census, the coverage script or the export:
+
+```bash
+export SAMPLE_SCRIPTS=XMLParserSampledScripts SAMPLE_PACKAGES=XML-Parser SAMPLE_TEST_PACKAGES=XML-Parser-Tests
+CENSUS_SCRIPTS=$SAMPLE_SCRIPTS CENSUS_CAP=20000 CENSUS_OUT=$PWD/census.jsonl CENSUS_PATCH_DIR=$PATCHES pharo --headless c.image st sampled_project.st precondition_census.st
+TEST_PACKAGES=XML-Parser-Tests python3 replay_failures.py --image c.image --out replay.jsonl --vm ./capped-pharo.sh 'xml/run*/*.jsonl'
+python3 replay_summary.py --replay replay.jsonl 'xml/run*/*.jsonl'
+```
+
+The export is `RefazzLLMTaskExporter exportWith: XMLParserSampledScripts project: 'xml' runs: #(#runRenameMethod) modes: #('EM1' 'EM2' 'EM3' 'EM4')`,
+one run method per image to stay within memory. Export each run method in its own copy of the image, since
+attempts leave state behind: on XML-Parser, 196 valid Rename Method attempts failed in the exporting image
+and 1 of 12 replayed failed in a fresh one.
+
+`analysis/repro/` reproduces the engine defects the replays found, each on a few classes of its own:
+`pharo --headless image st repro.st` (and repro2 to repro6) prints the changes the engine made and the
+result before and after.
+
 ## Backends
 
 | Backend | Uses | Good for |

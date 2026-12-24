@@ -27,7 +27,7 @@ engineMethods := ((PackageOrganizer default packageNames select: [ :n |
 
 collect := [ :scripts :operators :label |
 	| methods |
-	methods := (MTAnalysis new classesToMutate: scripts classesToMutate; testClasses: #(); operators: operators; yourself) methodsToMutate.
+	methods := (MTAnalysis new classesToMutate: ((scripts respondsTo: #sampledClasses) ifTrue: [ scripts sampledClasses ] ifFalse: [ scripts classesToMutate ]); testClasses: #(); operators: operators; yourself) methodsToMutate.
 	operators do: [ :op |
 		| mutants |
 		mutants := OrderedCollection new.
@@ -43,7 +43,7 @@ collect := [ :scripts :operators :label |
 				ifTrue: [ (sample at: #mutants) add: m. sample at: #count put: (sample at: #count) + 1 ] ].
 		sample at: #count put: 0 ] ].
 
-RefactoringMutationTestingScripts class compile: 'calculateRefactoringCoverageFor: refactoringsList using: operators
+scriptsClass class compile: 'calculateRefactoringCoverageFor: refactoringsList using: operators
 	| label |
 	label := self currentLabel.
 	self logger: (WriteStream on: String new).
