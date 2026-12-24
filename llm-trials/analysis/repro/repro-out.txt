@@ -1,0 +1,84 @@
+=== Rename Method store: to keep:, renaming the argument anObject to items (an instance variable)
+before: 1
+failed applicability: #()
+failed breaking-change: #()
+  ReproA>>keep: items  	items add: items. 	^ items size
+  ReproA>>initialize items := OrderedCollection new
+after: ERROR MessageNotUnderstood Message not understood: SmallInteger >> #add:
+=== Inline Method of setX: 3 in ReproSub>>make (receiver is a new ReproBase, not self)
+before: 3
+failed applicability: #()
+failed breaking-change: #()
+  ReproSub>>make  	x := 3. 	^ ReproBase new yourself
+  ReproSub>>makeWithoutCascade | o | o := ReproBase new. o setX: 3. ^ o
+after: nil
+=== Inline Method of setX: 3 in ReproSub>>makeWithoutCascade (receiver is a new ReproBase, not self)
+before: 3
+failed applicability: #()
+failed breaking-change: #()
+  ReproSub>>make  	x := 3. 	^ ReproBase new yourself
+  ReproSub>>makeWithoutCascade  	| o | 	o := ReproBase new. 	x := 3. 	^ o
+after: nil
+Object implements treeNodeTail: true in Object treeNodeTail
+
+	^ nil
+=== Extract Method of ^ nil inside the ifNil: block of ReproC>>find:
+before: nil
+failed applicability: #()
+failed breaking-change: #()
+  ReproC>>find: k  	k ifNil: [ ^ self treeNodeTail ]. 	^ k
+after: #overridden
+=== Add Parameter to ReproE>>initialize, new selector initializefoo:
+before: 1
+failed applicability: #()
+failed breaking-change: #()
+  ReproE>>x ^ x
+  ReproE>>initializefoo: aFoo x := 1
+after: nil
+REPRO_DONE
+=== Composite Extract of x + 1 to the selector -> (defined by Object), project-only environment
+failed applicability: #()
+failed breaking-change: #()
+=== Composite Extract of x + 1 to the selector -> (defined by Object), whole-system model
+failed applicability: #()
+failed breaking-change: #(#ReUpToRootDoesNotDefinesMethod)
+=== Composite Extract of the body of the block [ ^ self ] in ReproG>>check:
+before: a ReproG
+failed applicability: #()
+failed breaking-change: #()
+  ReproG>>foo  	^ self
+  ReproG>>check: x x ifNil: [ self foo ]. ^ 1
+after: 1
+=== Rename Method step to renamedStep, where a class-side initialize caches #step in a class variable
+before: 42
+failed applicability: #()
+failed breaking-change: #()
+  ReproH>>renamedStep ^ 42
+  ReproH>>run ^ self perform: (Steps at: 1)
+  ReproH class>>initialize Steps := { #renamedStep }
+after: ERROR MessageNotUnderstood Message not understood: ReproH >> #step
+after running ReproH initialize again: 42
+=== Extract Method of the statement x isNil ifTrue: [ ^ 0 ] ifFalse: [ ^ x + 1 ] in ReproI>>pick
+before: 5
+failed applicability: #()
+failed breaking-change: #()
+  ReproI>>foo  	x isNil 		ifTrue: [ ^ 0 ] 		ifFalse: [ ^ x + 1 ]
+  ReproI>>pick  	self foo
+after: a ReproI
+=== Extract Method of the condition (d := a * 2) > 3 and: [ d < 10 ] in ReproI>>digit:
+before: 6
+failed applicability: #()
+failed breaking-change: #()
+  ReproI>>digit: a  	| d | 	(d := self foo_: a) ifTrue: [ ^ d ]. 	^ 0
+  ReproI>>foo_: a  	| d | 	(d := a * 2) > 3 and: [ d < 10 ]. 	^ d
+after: ERROR NonBooleanReceiver proceed for truth.
+=== Extract Method of the receiver block [ (n := n + 1) >= 3 ] of whileFalse in ReproI>>count
+engine stopped: RBRefactoringError Cannot extract assignments to temporaries without all references
+after: 3
+=== Rename Class ReproK to Mark, the name of a variable of a shared pool that ReproJ uses
+before: #k
+failed applicability: #()
+failed breaking-change: #()
+  ReproJ>>mark ^ Mark
+  ReproJ>>make ^ Mark new kind
+after: ERROR MessageNotUnderstood Message not understood: ByteString >> #new
