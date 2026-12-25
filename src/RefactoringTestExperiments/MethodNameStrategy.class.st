@@ -29,6 +29,7 @@ MethodNameStrategy class >> invalidRenameMethodNames [
 		MethodNameDifferentArityStrategy new.
 		SameNameStrategy new.
 		SuperClassMethodNameStrategy new.
+		SubclassMethodNameStrategy new.
 		SwapMethodArgumentsStrategy new.
 		HookMethodNameStrategy new.
 		UnimplementedSentSelectorStrategy new.

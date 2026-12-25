@@ -75,7 +75,7 @@ RefactoringMutationOperator >> applyMutation: aMutation [
 					aMutation failedBehaviorPreservingPreconditions: failing.
 					failing ifNotEmpty: [ RBRefactoringWarning signal ] ] ].
 	aMutation refactoring privateTransform.
-	aMutation refactoring performChanges
+	aMutation performRefactoringChanges
 ]
 
 { #category : 'testing' }
