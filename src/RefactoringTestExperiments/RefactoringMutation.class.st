@@ -1,6 +1,7 @@
 "
 I am a mutation specifically designed for testing refactorings.
-My `install` method will apply the refactoring on the system, and my `uninstall` will undo the last applied refactoring.
+My `install` method will apply the refactoring on the system, and my `uninstall` will undo it.
+I keep the undo changes myself instead of asking the refactoring change manager, because the manager forgets them whenever code changes outside a refactoring, for example when a test compiles a method or a deprecated class name is rewritten. The mutant would then stay installed.
 In addition, I have `shouldApplyPreconditions` flag which you can use to tell me wether I should check preconditions when executing.
 This flag is used when you want to test if refactoring preconditions are overrly strong or to find preconditions that don't exist by executing the refactoring even though refactoring itself can say that you should not do it.
 "
@@ -15,7 +16,8 @@ Class {
 		'shouldCheckBehaviorPreserving',
 		'failedApplicabilityPreconditions',
 		'failedBehaviorPreservingPreconditions',
-		'strategy'
+		'strategy',
+		'undoChanges'
 	],
 	#category : 'RefactoringTestExperiments-Core',
 	#package : 'RefactoringTestExperiments',
@@ -129,6 +131,14 @@ RefactoringMutation >> install [
 	operator applyMutation: self
 ]
 
+{ #category : 'installing' }
+RefactoringMutation >> performRefactoringChanges [
+	"Keep each undo as soon as its change is done, so that uninstall also cleans up after a change that fails halfway"
+
+	undoChanges := OrderedCollection new.
+	refactoring changes changes do: [ :change | undoChanges addFirst: change execute ]
+]
+
 { #category : 'accessing' }
 RefactoringMutation >> refactoring [
 
@@ -172,6 +182,7 @@ RefactoringMutation >> strategy: aStrategy [
 { #category : 'installing' }
 RefactoringMutation >> uninstall [
 
-	"super uninstall."
-	RBRefactoryChangeManager instance undoLastRefactoring.
+	undoChanges ifNil: [ ^ self ].
+	undoChanges do: [ :change | change execute ].
+	undoChanges := nil
 ]
