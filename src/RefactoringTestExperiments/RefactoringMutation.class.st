@@ -136,7 +136,24 @@ RefactoringMutation >> performRefactoringChanges [
 	"Keep each undo as soon as its change is done, so that uninstall also cleans up after a change that fails halfway"
 
 	undoChanges := OrderedCollection new.
-	refactoring changes changes do: [ :change | undoChanges addFirst: change execute ]
+	refactoring changes changes do: [ :change |
+		(change isKindOf: ReRenameClassChange)
+			ifTrue: [ self performClassRename: change ]
+			ifFalse: [ undoChanges addFirst: change execute ] ]
+]
+
+{ #category : 'installing' }
+RefactoringMutation >> performClassRename: aChange [
+	"A class rename answers its undo only once every reference is updated. Prepare one beforehand, for a rename that fails after the class already has its new name"
+
+	| class undo |
+	class := aChange changeClass.
+	undo := aChange copy
+		        changes: (aChange changes collect: [ :each | each asUndoOperation ]) reversed;
+		        rename: aChange newName to: aChange oldName;
+		        yourself.
+	[ undoChanges addFirst: aChange execute ] ifCurtailed: [
+		class name = aChange newName asSymbol ifTrue: [ undoChanges addFirst: undo ] ]
 ]
 
 { #category : 'accessing' }
